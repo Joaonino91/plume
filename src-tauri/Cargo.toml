@@ -1,6 +1,6 @@
 [package]
 name = "plume"
-version = "0.5.0"
+version = "1.0.0"
 description = "Plume : traduis et corrige n'importe quel texte, dans n'importe quelle app."
 authors = ["Joaonino91"]
 license = "MIT"
