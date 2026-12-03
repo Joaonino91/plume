@@ -1,0 +1,351 @@
+//! Commandes appelées par l'interface.
+//! Aucune ne renvoie de clé API : seulement « une clé est enregistrée » et ses 4 derniers caractères.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_opener::OpenerExt;
+
+use crate::{
+    ai, i18n,
+    error::ErrorCode,
+    paste_back,
+    prompts::{self, Task},
+    providers::{self, Provider, ProviderInfo},
+    secrets::{self, KeyStatus},
+    settings::{self, Settings, REWRITE_MODES, TRANSLATE_TARGETS},
+    state::AppState,
+    tray,
+    window::{self, View, MAIN},
+};
+
+/// Longueur maximale de la consigne libre (« Ou dis-moi quoi faire… »).
+const MAX_INSTRUCTION_CHARS: usize = 500;
+
+/// Tout ce dont l'interface a besoin pour s'afficher.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSnapshot {
+    settings: Settings,
+    ui_lang: String,
+    /// La clé de l'IA choisie.
+    key: KeyStatus,
+    /// IA → 4 derniers caractères, pour chaque clé enregistrée.
+    saved_keys: BTreeMap<String, String>,
+    /// Les IA proposées, dans l'ordre du menu.
+    providers: Vec<ProviderInfo>,
+    /// Style de la fenêtre actuelle (celui du démarrage ; un changement s'applique au prochain).
+    window_style_active: String,
+    autostart: bool,
+    paused: bool,
+    view: View,
+    version: String,
+}
+
+fn autostart_enabled(app: &AppHandle, state: &AppState) -> bool {
+    if cfg!(debug_assertions) {
+        state.dev_autostart()
+    } else {
+        app.autolaunch().is_enabled().unwrap_or(false)
+    }
+}
+
+fn snapshot(app: &AppHandle, state: &AppState) -> AppSnapshot {
+    AppSnapshot {
+        settings: state.settings(),
+        ui_lang: state.ui_lang(),
+        key: state.key_status(),
+        saved_keys: state.saved_keys(),
+        providers: providers::infos(),
+        window_style_active: state.window_style().to_string(),
+        autostart: autostart_enabled(app, state),
+        paused: state.is_paused(),
+        view: state.view(),
+        version: app.package_info().version.to_string(),
+    }
+}
+
+fn provider(id: &str) -> Result<&'static Provider, ErrorCode> {
+    providers::get(id).ok_or(ErrorCode::Unknown)
+}
+
+/// Fait d'une IA l'IA utilisée et enregistre ce choix.
+fn use_provider(app: &AppHandle, state: &AppState, id: &str) -> Result<(), ErrorCode> {
+    let mut settings = state.settings();
+    if settings.provider != id {
+        settings.provider = id.to_string();
+        settings::save(app, &settings).map_err(|_| ErrorCode::Settings)?;
+        state.set_settings(settings);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_app_state(app: AppHandle, state: State<'_, AppState>) -> AppSnapshot {
+    snapshot(&app, &state)
+}
+
+#[tauri::command]
+pub fn save_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> Result<AppSnapshot, ErrorCode> {
+    let previous = state.settings();
+    let previous_lang = state.ui_lang();
+    let mut settings = settings.sanitized();
+    // On ne passe à une autre IA que si sa clé est enregistrée (voir save_api_key et set_provider).
+    if settings.provider != previous.provider && !state.has_key_for(&settings.provider) {
+        settings.provider = previous.provider;
+    }
+    settings::save(&app, &settings).map_err(|_| ErrorCode::Settings)?;
+    crate::hotkey::set_delay_ms(settings.double_copy_delay_ms);
+    let shortcut_changed = settings.fallback_shortcut != previous.fallback_shortcut;
+    let shortcut = settings.fallback_shortcut.clone();
+    state.set_settings(settings);
+    if shortcut_changed {
+        crate::shortcut::register(&app, &shortcut);
+    }
+    if state.ui_lang() != previous_lang {
+        tray::refresh(&app);
+    }
+    Ok(snapshot(&app, &state))
+}
+
+/// L'interface dit quelle vue elle affiche (pour « masquer quand je clique ailleurs », réservé à la popup).
+#[tauri::command]
+pub fn set_view(state: State<'_, AppState>, view: View) {
+    let view = if state.key_status().saved { view } else { View::Onboarding };
+    state.set_view(view);
+}
+
+/// Teste la clé d'une IA avec un appel gratuit, l'enregistre dans le coffre-fort du système,
+/// puis fait de cette IA l'IA utilisée.
+#[tauri::command]
+pub async fn save_api_key(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    provider_id: String,
+    key: String,
+) -> Result<AppSnapshot, ErrorCode> {
+    let provider = provider(&provider_id)?;
+    let key = secrets::normalize(&key)?;
+    ai::check_key(&state.http, provider, &key).await?;
+    secrets::save(provider.id, &key).map_err(|_| ErrorCode::Keychain)?;
+    state.set_key(provider.id, Some(secrets::last4(&key)));
+    use_provider(&app, &state, provider.id)?;
+    tray::refresh(&app);
+    Ok(snapshot(&app, &state))
+}
+
+/// Passe à une autre IA dont la clé est déjà enregistrée.
+#[tauri::command]
+pub fn set_provider(app: AppHandle, state: State<'_, AppState>, provider_id: String) -> Result<AppSnapshot, ErrorCode> {
+    let provider = provider(&provider_id)?;
+    if !state.has_key_for(provider.id) {
+        return Err(ErrorCode::EmptyKey);
+    }
+    use_provider(&app, &state, provider.id)?;
+    Ok(snapshot(&app, &state))
+}
+
+/// Teste la clé de l'IA utilisée, sans jamais la renvoyer.
+#[tauri::command]
+pub async fn test_api_key(state: State<'_, AppState>) -> Result<(), ErrorCode> {
+    let provider = provider(&state.settings().provider)?;
+    let key = secrets::load(provider.id).ok_or(ErrorCode::InvalidKey)?;
+    ai::check_key(&state.http, provider, &key).await
+}
+
+/// Supprime la clé de l'IA utilisée. Sans clé, Plume revient à l'écran de premier lancement.
+#[tauri::command]
+pub fn delete_api_key(app: AppHandle, state: State<'_, AppState>) -> Result<AppSnapshot, ErrorCode> {
+    let provider_id = state.settings().provider;
+    secrets::delete(&provider_id).map_err(|_| ErrorCode::Keychain)?;
+    state.set_key(&provider_id, None);
+    state.set_paused(false);
+    state.set_view(View::Onboarding);
+    tray::refresh(&app);
+    Ok(snapshot(&app, &state))
+}
+
+#[tauri::command]
+pub fn set_autostart(app: AppHandle, state: State<'_, AppState>, enabled: bool) -> Result<bool, ErrorCode> {
+    if cfg!(debug_assertions) {
+        // En développement, l'exe de test ne marche pas sans le serveur de dev :
+        // on ne l'inscrit pas au démarrage de Windows, on retient juste le choix.
+        state.set_dev_autostart(enabled);
+        return Ok(enabled);
+    }
+    let launcher = app.autolaunch();
+    if launcher.is_enabled().unwrap_or(false) != enabled {
+        let result = if enabled { launcher.enable() } else { launcher.disable() };
+        result.map_err(|_| ErrorCode::Unknown)?;
+    }
+    Ok(launcher.is_enabled().unwrap_or(enabled))
+}
+
+#[tauri::command]
+pub fn finish_onboarding(app: AppHandle, state: State<'_, AppState>) -> Result<AppSnapshot, ErrorCode> {
+    let mut settings = state.settings();
+    settings.onboarding_done = true;
+    settings::save(&app, &settings).map_err(|_| ErrorCode::Settings)?;
+    state.set_settings(settings);
+    state.set_view(View::Popup);
+    window::hide(&app);
+    Ok(snapshot(&app, &state))
+}
+
+/// Ouvre dans le navigateur la page où l'on crée une clé chez le fournisseur de l'IA.
+/// Les adresses sont fixes (providers.rs) : l'interface ne peut pas faire ouvrir n'importe quel lien.
+#[tauri::command]
+pub fn open_key_page(app: AppHandle, provider_id: String) -> Result<(), ErrorCode> {
+    let provider = provider(&provider_id)?;
+    app.opener()
+        .open_url(provider.key_url, None::<&str>)
+        .map_err(|_| ErrorCode::Unknown)
+}
+
+#[tauri::command]
+pub fn hide_window(app: AppHandle) {
+    window::hide(&app);
+}
+
+/// Copier : met le résultat dans le presse-papiers.
+#[tauri::command]
+pub fn copy_result(text: String) -> Result<(), ErrorCode> {
+    paste_back::copy(&text)
+}
+
+/// Remplacer : cache Plume et recolle le résultat dans l'app d'où vient le texte.
+/// `Elevated` ou `NoTarget` : impossible de recoller, mais le résultat a été copié.
+#[tauri::command]
+pub fn replace_result(app: AppHandle, state: State<'_, AppState>, text: String) -> Result<(), ErrorCode> {
+    paste_back::replace(&app, &state, text)
+}
+
+/// Redémarre Plume, par exemple pour appliquer un nouveau style de fenêtre. Plume rouvre ensuite ses réglages.
+/// Tauri libère d'abord le verrou « une seule instance », pour que la nouvelle instance ne soit pas refusée.
+#[tauri::command]
+pub fn restart_app(app: AppHandle) {
+    window::hide(&app);
+    // La nouvelle instance hérite de cette variable (lib.rs) : elle rouvre les réglages,
+    // même si Plume avait été lancé avec Windows.
+    std::env::set_var(crate::RESTART_ENV, "1");
+    app.request_restart();
+}
+
+/// Ce que l'interface demande : traduire ou réécrire un texte.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiRequest {
+    /// Numéro choisi par l'interface, renvoyé dans chaque événement pour ignorer les réponses périmées.
+    id: u64,
+    /// « translate » ou « rewrite ».
+    tab: String,
+    /// Langue cible (« auto » ou un code de `TRANSLATE_TARGETS`).
+    target: String,
+    /// Mode de réécriture (`REWRITE_MODES`), ou « custom » avec `instruction`.
+    mode: String,
+    instruction: Option<String>,
+    text: String,
+}
+
+/// Événement envoyé à l'interface pendant une demande : un morceau, la fin ou une erreur.
+/// `text` est toujours le texte complet reçu jusque-là, déjà nettoyé.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AiEvent {
+    id: u64,
+    kind: &'static str,
+    text: Option<String>,
+    error: Option<ErrorCode>,
+}
+
+fn emit_ai(app: &AppHandle, event: AiEvent) {
+    let _ = app.emit_to(MAIN, "plume://ai", event);
+}
+
+/// Lance une traduction ou une réécriture. La réponse arrive par des événements `plume://ai`.
+/// Toute demande précédente encore en cours est annulée.
+#[tauri::command]
+pub fn run_ai(app: AppHandle, state: State<'_, AppState>, request: AiRequest) -> Result<(), ErrorCode> {
+    let text = request.text;
+    if text.trim().is_empty() {
+        state.cancel_job();
+        return Ok(());
+    }
+    if text.chars().count() > ai::MAX_TEXT_CHARS {
+        return Err(ErrorCode::TooLong);
+    }
+    let settings = state.settings();
+    let provider = provider(&settings.provider)?;
+    let key = secrets::load(provider.id).ok_or(ErrorCode::InvalidKey)?;
+
+    let target = if TRANSLATE_TARGETS.contains(&request.target.as_str()) { request.target.as_str() } else { "auto" };
+    let instruction: Option<String> = request
+        .instruction
+        .map(|i| i.trim().chars().take(MAX_INSTRUCTION_CHARS).collect::<String>())
+        .filter(|i| !i.is_empty());
+    let mode = if request.mode == "custom" && instruction.is_some() {
+        "custom"
+    } else if REWRITE_MODES.contains(&request.mode.as_str()) {
+        request.mode.as_str()
+    } else {
+        "fix"
+    };
+    let task = if request.tab == "translate" {
+        Task::Translate { target }
+    } else {
+        Task::Rewrite { mode, instruction: instruction.as_deref() }
+    };
+    // Règles perso : celles de l'utilisateur, sinon le texte par défaut dans la langue de l'interface.
+    let rules = settings
+        .rules
+        .clone()
+        .unwrap_or_else(|| i18n::t(&state.ui_lang(), "settings.rules.default"));
+    let prompt = prompts::build(task, &text, &rules);
+
+    let models = settings.models_for(provider.id);
+    let (model, effort) = match settings.model_tier.as_str() {
+        "fast" => (models.fast, "low"),
+        "max" => (models.max, "medium"),
+        _ => (models.balanced, "low"),
+    };
+    let req = ai::Request {
+        system: prompt.system,
+        user: prompt.user,
+        model,
+        max_tokens: ai::max_tokens_for(&text),
+        effort,
+    };
+
+    let id = request.id;
+    let strip = settings.strip_em_dashes;
+    let http = state.http.clone();
+    let task_app = app.clone();
+    let handle = tauri::async_runtime::spawn(async move {
+        let mut raw = String::new();
+        let result = ai::stream(&http, provider, &key, &req, |chunk| {
+            raw.push_str(chunk);
+            let text = Some(prompts::clean_output(&raw, strip));
+            emit_ai(&task_app, AiEvent { id, kind: "chunk", text, error: None });
+        })
+        .await;
+        let text = Some(prompts::clean_output(&raw, strip));
+        let event = match result {
+            Ok(()) => AiEvent { id, kind: "done", text, error: None },
+            Err(code) => AiEvent { id, kind: "error", text, error: Some(code) },
+        };
+        emit_ai(&task_app, event);
+        if let Some(state) = task_app.try_state::<AppState>() {
+            state.finish_job(id);
+        }
+    });
+    state.start_job(id, handle);
+    Ok(())
+}
+
+/// Annule la demande en cours.
+#[tauri::command]
+pub fn cancel_ai(state: State<'_, AppState>) {
+    state.cancel_job();
+}

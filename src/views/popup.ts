@@ -1,0 +1,430 @@
+// La popup : barre, « Ton texte », options du mode, résultat, boutons, barre d'état.
+// Traduire et Réécrire avec l'IA au fil de l'eau, voir les changements, Copier, Remplacer et Relancer.
+import logoUrl from '../assets/plume-icone.svg';
+import { api, currentProvider, errorMessage, REWRITE_MODES, TRANSLATE_TARGETS, type AiEvent, type Tab } from '../lib/api';
+import type { App } from '../lib/app';
+import { diffWords } from '../lib/diff';
+import { h, icon, iconButton, ICONS, spacer } from '../lib/dom';
+import { t } from '../lib/i18n';
+
+/** Pause après la dernière frappe avant de relancer Plume (comme un traducteur en direct). */
+const EDIT_DELAY_MS = 900;
+/** Durée du « Copié » sur le bouton Copier. */
+const COPIED_MS = 1400;
+
+/** Ce que la popup affiche, gardé quand elle est redessinée (retour des réglages, changement de langue). */
+const popup = {
+  started: false,
+  tab: 'rewrite' as Tab,
+  /** Un mode de `REWRITE_MODES`, ou « custom » avec la consigne libre. */
+  mode: 'fix',
+  instruction: '',
+  text: '',
+  /** Le résultat, tel que l'IA l'a écrit ou tel que l'utilisateur l'a retouché. */
+  result: '',
+  /** Le texte d'origine de ce résultat (pour « Voir les changements »). */
+  resultSource: '',
+  error: null as string | null,
+  busy: false,
+  /** Le texte attend un clic sur Lancer (texte long, ou lancement automatique désactivé). */
+  waiting: false,
+  /**
+   * Après Ctrl + C + C, quand le résultat est prêt et que l'utilisateur n'a rien tapé,
+   * Plume place le curseur sur Remplacer : il suffit d'appuyer sur Entrée.
+   */
+  focusReplace: false,
+  /** Numéro de la demande en cours : les réponses d'une demande plus ancienne sont ignorées. */
+  job: Date.now(),
+};
+let editTimer: number | undefined;
+let copiedTimer: number | undefined;
+
+/** Ce qui déclenche Plume : l'ouverture, une frappe, un changement d'onglet/mode/langue, ou un clic sur Relancer. */
+type Trigger = 'open' | 'edit' | 'change' | 'force';
+
+export function renderPopup(app: App): HTMLElement {
+  const settings = app.snap.settings;
+  if (!popup.started) {
+    popup.started = true;
+    popup.tab = settings.lastTab;
+    popup.mode = settings.rewriteMode;
+  }
+
+  // Barre du haut
+  const tabButtons = (['translate', 'rewrite'] as const).map((id) =>
+    h('button', { type: 'button', role: 'tab', class: 'tab', 'data-tab': id, onclick: () => selectTab(id) }, t(`popup.tab.${id}`)),
+  );
+  const bar = h(
+    'header',
+    { class: 'bar', 'data-tauri-drag-region': true },
+    h(
+      'div',
+      { class: 'brand', 'data-tauri-drag-region': true },
+      h('img', { src: logoUrl, alt: '', draggable: 'false', 'data-tauri-drag-region': true }),
+      h('span', { class: 'brand-name', 'data-tauri-drag-region': true }, 'Plume'),
+    ),
+    h('div', { class: 'tabs', role: 'tablist' }, ...tabButtons),
+    spacer(),
+    iconButton(ICONS.gear, t('popup.settings'), () => app.go('settings')),
+    iconButton(ICONS.close, t('popup.hide'), () => void api.hideWindow()),
+  );
+
+  // Ton texte
+  const source = h('textarea', {
+    class: 'source-input',
+    spellcheck: 'false',
+    placeholder: t('popup.sourcePlaceholder'),
+    'aria-label': t('popup.source'),
+    value: popup.text,
+  });
+  const count = h('span', { class: 'count', id: 'popup-count' });
+  source.addEventListener('input', () => {
+    popup.text = source.value;
+    updateCount();
+    window.clearTimeout(editTimer);
+    editTimer = window.setTimeout(() => run(app, 'edit'), EDIT_DELAY_MS);
+  });
+  const sourceZone = h(
+    'section',
+    { class: 'zone-source' },
+    h('div', { class: 'label-row' }, h('span', { class: 'label-strong' }, t('popup.source')), spacer(), count),
+    source,
+  );
+
+  // Options du mode
+  const options = h('div', { class: 'options' });
+
+  // Résultat
+  const resultLabel = h('span', { class: 'label-strong' });
+  const changesToggle = h(
+    'label',
+    { class: 'toggle' },
+    h('input', {
+      type: 'checkbox',
+      checked: settings.showChanges,
+      onchange: (event: Event) => {
+        void app.update({ showChanges: (event.target as HTMLInputElement).checked });
+        renderResult(app);
+      },
+    }),
+    t('popup.showChanges'),
+  );
+  const result = h('div', {
+    class: 'result-text',
+    id: 'popup-result',
+    'data-placeholder': t('popup.result.placeholder'),
+    'aria-label': t('popup.result.placeholder'),
+    'aria-live': 'polite',
+  });
+  // Le résultat se retouche à la main avant de le copier (sauf pendant l'affichage des changements).
+  result.addEventListener('input', () => {
+    popup.result = result.innerText.replace(/\n$/, '');
+    updateActions();
+  });
+  const resultZone = h(
+    'section',
+    { class: 'zone-result', id: 'popup-result-zone' },
+    h('div', { class: 'ink', 'aria-hidden': 'true' }),
+    h('div', { class: 'label-row' }, resultLabel, spacer(), changesToggle),
+    result,
+  );
+
+  // Boutons
+  const runButton = h('button', { type: 'button', class: 'btn', id: 'popup-run', title: t('popup.retryHint'), onclick: () => run(app, 'force') });
+  const copyButton = h('button', { type: 'button', class: 'btn', id: 'popup-copy', onclick: () => copyResult(app) }, icon(ICONS.copy), t('popup.copy'));
+  const replaceButton = h(
+    'button',
+    { type: 'button', class: 'btn btn-primary', id: 'popup-replace', title: t('popup.replaceHint'), onclick: () => replaceResult(app) },
+    t('popup.replace'),
+    h('span', { class: 'kbd', 'aria-hidden': 'true' }, '↵'),
+  );
+  const actions = h('div', { class: 'actions' }, runButton, spacer(), copyButton, replaceButton);
+
+  // Barre d'état
+  const status = h('footer', { class: 'status', id: 'popup-status' }, h('i', { class: 'dot' }), h('span'));
+
+  function renderOptions() {
+    if (popup.tab === 'translate') {
+      const select = h(
+        'select',
+        {
+          class: 'select',
+          'aria-label': t('popup.translateTo'),
+          onchange: (event: Event) => {
+            void app.update({ translateTarget: (event.target as HTMLSelectElement).value });
+            run(app, 'change');
+          },
+        },
+        ...TRANSLATE_TARGETS.map((code) => h('option', { value: code }, t(`lang.${code}`))),
+      );
+      select.value = app.snap.settings.translateTarget;
+      options.replaceChildren(h('span', { class: 'options-label' }, t('popup.translateTo')), select);
+      return;
+    }
+    const custom = h('input', {
+      type: 'text',
+      class: 'custom-input',
+      placeholder: t('popup.mode.customPlaceholder'),
+      'aria-label': t('popup.mode.customPlaceholder'),
+      value: popup.mode === 'custom' ? popup.instruction : '',
+    });
+    const chips = REWRITE_MODES.map((mode) => {
+      const chip = h(
+        'button',
+        {
+          type: 'button',
+          class: 'chip',
+          'aria-pressed': String(popup.mode === mode),
+          onclick: () => {
+            popup.mode = mode;
+            popup.instruction = '';
+            custom.value = '';
+            for (const other of chips) other.setAttribute('aria-pressed', String(other === chip));
+            void app.update({ rewriteMode: mode });
+            run(app, 'change');
+          },
+        },
+        t(`popup.mode.${mode}`),
+      );
+      return chip;
+    });
+    // Consigne libre : Entrée pour lancer.
+    custom.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || !custom.value.trim()) return;
+      event.preventDefault();
+      popup.mode = 'custom';
+      popup.instruction = custom.value.trim();
+      for (const chip of chips) chip.setAttribute('aria-pressed', 'false');
+      run(app, 'force');
+    });
+    options.replaceChildren(...chips, custom);
+  }
+
+  function selectTab(next: Tab) {
+    const changed = next !== popup.tab;
+    popup.tab = next;
+    for (const button of tabButtons) button.setAttribute('aria-selected', String(button.dataset.tab === popup.tab));
+    resultLabel.textContent = t(popup.tab === 'translate' ? 'popup.result.translate' : 'popup.result.rewrite');
+    changesToggle.hidden = popup.tab !== 'rewrite';
+    renderOptions();
+    if (app.snap.settings.lastTab !== popup.tab) void app.update({ lastTab: popup.tab });
+    if (changed) run(app, 'change');
+  }
+
+  selectTab(popup.tab);
+  const view = h('div', { class: 'view popup' }, bar, sourceZone, options, resultZone, actions, status);
+  // Ctrl + Entrée : relancer.
+  view.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.ctrlKey) {
+      event.preventDefault();
+      run(app, 'force');
+    }
+  });
+  // Dès que l'utilisateur tape quelque part, Plume ne déplace plus le curseur sur Remplacer.
+  view.addEventListener('input', () => (popup.focusReplace = false));
+  refresh(app, view);
+  return view;
+}
+
+/** Remet à jour ce qui dépend de l'état de la popup, sans la redessiner. */
+function refresh(app: App, root: ParentNode = document): void {
+  updateCount(root);
+  setBusy(popup.busy, root);
+  renderResult(app, root);
+  updateRunButton(root);
+  updateActions(root);
+  if (popup.error) setStatus(popup.error, true, root);
+  else if (popup.waiting && popup.text.length > app.snap.settings.autoRunLimit) {
+    setStatus(t('info.longText', { n: popup.text.length }), true, root);
+  } else updatePopupStatus(app, root);
+}
+
+function updateCount(root: ParentNode = document): void {
+  const count = root.querySelector('#popup-count');
+  if (count) count.textContent = t('popup.chars', { n: popup.text.length });
+}
+
+/**
+ * Affiche le résultat : au fil de l'eau pendant que Plume écrit, puis modifiable à la main.
+ * En Réécrire avec « Voir les changements », les ajouts sont surlignés et les suppressions barrées
+ * (pas modifiable pendant ce temps-là).
+ */
+function renderResult(app: App, root: ParentNode = document): void {
+  const result = root.querySelector<HTMLElement>('#popup-result');
+  if (!result) return;
+  const showError = Boolean(popup.error) && !popup.result;
+  result.classList.toggle('err', showError);
+  if (showError) {
+    result.textContent = popup.error;
+    result.contentEditable = 'false';
+    return;
+  }
+  const showChanges = popup.tab === 'rewrite' && app.snap.settings.showChanges && !popup.busy && Boolean(popup.result);
+  const segments = showChanges ? diffWords(popup.resultSource, popup.result) : null;
+  if (segments) {
+    result.replaceChildren(...segments.map((s) => (s.kind === 'same' ? document.createTextNode(s.text) : h(s.kind, null, s.text))));
+    result.contentEditable = 'false';
+    return;
+  }
+  result.textContent = popup.result;
+  result.contentEditable = popup.busy || !popup.result ? 'false' : 'plaintext-only';
+}
+
+/** Copier et Remplacer ne servent que quand un résultat est prêt. */
+function updateActions(root: ParentNode = document): void {
+  const ready = !popup.busy && popup.result.trim() !== '';
+  for (const id of ['#popup-copy', '#popup-replace']) {
+    const button = root.querySelector<HTMLButtonElement>(id);
+    if (button) button.disabled = !ready;
+  }
+}
+
+/** Copier : le résultat va dans le presse-papiers, Plume reste ouvert. */
+function copyResult(app: App): void {
+  if (popup.busy || !popup.result.trim()) return;
+  api
+    .copyResult(popup.result)
+    .then(() => {
+      const button = document.querySelector('#popup-copy');
+      if (!button) return;
+      button.replaceChildren(icon(ICONS.check), t('popup.copied'));
+      window.clearTimeout(copiedTimer);
+      copiedTimer = window.setTimeout(() => button.replaceChildren(icon(ICONS.copy), t('popup.copy')), COPIED_MS);
+    })
+    .catch((error: unknown) => setStatus(errorMessage(error, currentProvider(app.snap).vendor), true));
+}
+
+/**
+ * Remplacer : Plume se cache et recolle le résultat à la place du texte d'origine.
+ * Si c'est impossible (app en administrateur, pas d'app d'origine), le résultat est copié et Plume le dit.
+ */
+function replaceResult(app: App): void {
+  if (popup.busy || !popup.result.trim()) return;
+  api.replaceResult(popup.result).catch((error: unknown) => setStatus(errorMessage(error, currentProvider(app.snap).vendor), true));
+}
+
+function setBusy(busy: boolean, root: ParentNode = document): void {
+  popup.busy = busy;
+  root.querySelector('#popup-result-zone')?.classList.toggle('busy', busy);
+}
+
+function updateRunButton(root: ParentNode = document): void {
+  const button = root.querySelector('#popup-run');
+  if (!button) return;
+  button.replaceChildren(icon(ICONS.retry), t(popup.waiting ? 'popup.run' : 'popup.retry'));
+}
+
+/** Met à jour la barre d'état (détection active ou en pause) sans redessiner la popup. */
+export function updatePopupStatus(app: App, root: ParentNode = document): void {
+  setStatus(t(app.snap.paused ? 'popup.status.paused' : 'popup.status.ready'), app.snap.paused, root);
+}
+
+function setStatus(message: string, warning: boolean, root: ParentNode = document): void {
+  const status = root.querySelector('#popup-status');
+  if (!status) return;
+  status.querySelector('.dot')?.classList.toggle('paused', warning);
+  const text = status.querySelector('span');
+  if (text) text.textContent = message;
+}
+
+/**
+ * Envoie le texte à l'IA. Garde-fous : sans lancement automatique, ou au-delà du seuil
+ * (5 000 caractères par défaut), rien ne part tout seul : il faut cliquer sur Lancer.
+ */
+function run(app: App, trigger: Trigger): void {
+  window.clearTimeout(editTimer);
+  const settings = app.snap.settings;
+  const text = popup.text;
+  popup.error = null;
+
+  if (!text.trim()) {
+    popup.job += 1;
+    popup.result = '';
+    popup.waiting = false;
+    void api.cancelAi();
+    setBusy(false);
+    refresh(app);
+    return;
+  }
+  const automatic = trigger === 'open' || trigger === 'edit';
+  if (trigger !== 'force' && ((automatic && !settings.autoRun) || text.length > settings.autoRunLimit)) {
+    popup.waiting = true;
+    refresh(app);
+    return;
+  }
+
+  popup.waiting = false;
+  popup.job += 1;
+  const id = popup.job;
+  popup.result = '';
+  popup.resultSource = text;
+  setBusy(true);
+  refresh(app);
+  setStatus(t('popup.status.writing'), false);
+  api
+    .runAi({
+      id,
+      tab: popup.tab,
+      target: settings.translateTarget,
+      mode: popup.mode,
+      instruction: popup.mode === 'custom' ? popup.instruction : null,
+      text,
+    })
+    .catch((error: unknown) => handleAiEvent(app, { id, kind: 'error', text: null, error }));
+}
+
+/** Réponse de l'IA : un morceau, la fin ou une erreur. */
+export function handleAiEvent(app: App, event: AiEvent): void {
+  if (event.id !== popup.job) return; // réponse d'une demande remplacée entre-temps
+  popup.result = event.text ?? '';
+  if (event.kind === 'chunk') {
+    renderResult(app);
+    return;
+  }
+  setBusy(false);
+  popup.error = event.kind === 'error' ? errorMessage(event.error, currentProvider(app.snap).vendor) : null;
+  refresh(app);
+  // Résultat prêt après Ctrl + C + C, sans que l'utilisateur ait tapé : Entrée suffit pour remplacer.
+  if (popup.focusReplace && event.kind === 'done' && popup.result.trim()) {
+    document.querySelector<HTMLButtonElement>('#popup-replace')?.focus();
+  }
+  popup.focusReplace = false;
+}
+
+/**
+ * Met dans « Ton texte » ce que Ctrl + C + C vient de capturer, puis lance Plume.
+ * `null` : rien n'était sélectionné, on le dit dans la barre d'état.
+ */
+export function loadCapturedText(app: App, text: string | null): void {
+  // Onglet choisi dans les réglages (Traduire par défaut), sauf « le dernier utilisé ».
+  const wanted = app.snap.settings.openTab;
+  if (wanted !== 'last' && popup.tab !== wanted) {
+    popup.tab = wanted;
+    app.rerender();
+  }
+  const source = document.querySelector<HTMLTextAreaElement>('.source-input');
+  if (!source) return;
+  popup.text = text ?? '';
+  source.value = popup.text;
+  source.focus();
+  source.setSelectionRange(0, 0);
+  source.scrollTop = 0;
+  popup.focusReplace = text !== null;
+  if (text === null) {
+    popup.job += 1;
+    popup.result = '';
+    popup.waiting = false;
+    popup.error = null;
+    void api.cancelAi();
+    setBusy(false);
+    refresh(app);
+    setStatus(t('error.emptyClipboard'), true);
+    return;
+  }
+  run(app, 'open');
+}
+
+/** Place le curseur dans « Ton texte » quand la popup s'affiche. */
+export function focusPopup(): void {
+  document.querySelector<HTMLTextAreaElement>('.source-input')?.focus();
+}

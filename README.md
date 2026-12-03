@@ -1,0 +1,174 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/banniere-sombre.png">
+    <img src=".github/readme/banniere-claire.png" alt="Plume" width="360">
+  </picture>
+</p>
+
+<p align="center">
+  <b>Translate and fix any text, in any app, with the AI you choose.</b><br>
+  Free and open source, for Windows 10 and 11.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Joaonino91/plume/releases/latest"><b>Download Plume</b></a>
+  &nbsp;·&nbsp;
+  <a href="README.fr.md">Lire en français</a>
+</p>
+
+<p align="center">
+  <img src=".github/readme/traduire-en.png" alt="Plume translating a message into French" width="400">
+  &nbsp;
+  <img src=".github/readme/reecrire-en.png" alt="Plume fixing a text, with the changes highlighted" width="400">
+</p>
+
+## How it works
+
+1. Select some text, in any app: an email, a chat, a web page, a document.
+2. Press **Ctrl + C + C**: hold Ctrl and tap C twice.
+3. Plume opens next to your mouse with the translation or a corrected version.
+4. Click **Replace** to paste the result in place of the original text, or **Copy** it.
+
+## Features
+
+- **Translate**: Auto (French ⇄ English), or into French, English, Spanish, Portuguese, Italian, German, Dutch, Indonesian, Malay, Simplified Chinese, Japanese, Korean or Arabic.
+- **Rewrite**: Fix, Improve, Pro, Casual, Shorter, or your own instruction. **Show changes** highlights what changed, word by word.
+- **Your AI, your key**: Claude, ChatGPT, Gemini, Mistral, Grok or DeepSeek, with three models each (Fast, Balanced, Max).
+- **Your writing rules**, added to every request. By default: no em dash, keep my natural style.
+- The result appears as it's written. You can edit it, copy it, paste it back with **Replace** or start again with **Retry** (Ctrl + Enter).
+- Light, dark or system theme, six accent colors and a few soft gradient backgrounds.
+- Interface in English, French, Spanish, German and Italian.
+- Small: the installer weighs about 2.5 MB. Plume uses WebView2, already part of Windows.
+
+## Install
+
+1. Download `Plume_x.y.z_x64-setup.exe` from the [latest release](https://github.com/Joaonino91/plume/releases/latest).
+2. Run it. Plume installs for your Windows account only, without admin rights.
+3. Windows may show a blue "Windows protected your PC" screen (SmartScreen), because Plume isn't code-signed. Click **More info**, then **Run anyway**. See [Antivirus and SmartScreen](#antivirus-and-smartscreen) to check the file first.
+
+On Windows 10, the installer downloads WebView2 if it's missing.
+
+## First launch
+
+Plume asks for three things before anything else:
+
+1. **Choose your AI.**
+2. **Create an API key** at your provider. The button opens the right page:
+
+   | AI | Provider | Where to create a key |
+   |---|---|---|
+   | Claude | Anthropic | [platform.claude.com](https://platform.claude.com/settings/keys) |
+   | ChatGPT | OpenAI | [platform.openai.com](https://platform.openai.com/settings/organization/api-keys) |
+   | Gemini | Google | [aistudio.google.com](https://aistudio.google.com/apikey) |
+   | Mistral | Mistral AI | [console.mistral.ai](https://console.mistral.ai/api-keys) |
+   | Grok | xAI | [console.x.ai](https://console.x.ai) |
+   | DeepSeek | DeepSeek | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
+
+3. **Paste your key** and click **Test and save**. Plume checks it with a free request (the list of the provider's models), then stores it in the Windows vault.
+
+The API is billed by usage, separately from subscriptions like ChatGPT Plus or Claude Pro. A short text usually costs very little, but check your provider's prices. Fast is the cheapest model, Max writes the best.
+
+## Everyday use
+
+- **Ctrl + C + C** works in any app. The two Cs must come within 500 ms (adjustable from 300 to 800 ms), and C must be released in between: a single Ctrl + C, even held down, never opens Plume.
+- **Backup shortcut**: Alt + Shift + T (you can change it). Plume copies the selection for you and opens.
+- **Escape** or the cross hides Plume. It stays in the notification area, at the bottom right of the screen. To quit, right-click its icon.
+- **Long texts**: past 5,000 characters (adjustable), Plume doesn't send anything on its own. Click **Start** when you're ready. No document gets sent, and billed, by mistake.
+- **Pause** Ctrl + C + C from the icon's menu.
+
+## Your data
+
+Plume has no server. Your text goes straight from your PC to the AI you chose, and only when you start a translation or a rewrite. That provider's privacy policy applies to it.
+
+<p align="center">
+  <img src=".github/readme/accueil-en.png" alt="Plume's welcome screen, which explains what it does with your data" width="400">
+</p>
+
+- **Network**: Plume only connects to the API of the AI you chose, at a fixed address listed in [`src-tauri/src/providers.rs`](src-tauri/src/providers.rs). No telemetry, no analytics, no update checks.
+- **API keys**: one per AI, stored in the Windows Credential Manager. Never in a file, never in the logs, never shown in full (only the last 4 characters). The interface never receives the key: every API call is made by Plume's Rust core. You can delete a key in the settings.
+- **Settings**: a JSON file in `%APPDATA%\io.github.joanino91.plume\`, without any key.
+- **Keyboard**: to catch Ctrl + C + C in every app, Plume uses a Windows low-level keyboard hook (`SetWindowsHookExW` with `WH_KEYBOARD_LL`). With this kind of hook, Windows passes every key press to Plume. Plume only compares the key code with Ctrl and C: every other key is ignored and passed on at once. When Ctrl or C moves, Plume also checks whether Shift, Alt or Win are held, to leave shortcuts like Ctrl + Shift + C alone. Plume never blocks a key, and never records, stores or sends one. The code is in [`src-tauri/src/hotkey/`](src-tauri/src/hotkey/).
+- **Clipboard**: Plume reads it only after Ctrl + C + C or the backup shortcut. It writes to it when you click Copy or Replace. With "Restore the previous clipboard after Replace" on, the temporary result stays out of the clipboard history (Win + V) and the cloud clipboard.
+- **Replace**: Plume puts the result on the clipboard, brings back the window the text came from and sends Ctrl + V. The keys Plume sends itself are marked, so they never trigger Plume.
+
+## Limits
+
+- **Apps running as administrator**: Windows doesn't let a normal app send keys to an app running as administrator. Plume can't paste there: it copies the result and tells you to press Ctrl + V. Ctrl + C + C may not work in those apps either. Copy your text, open Plume from its icon and paste it in.
+- **Windows only** for now.
+
+## Antivirus and SmartScreen
+
+Plume isn't code-signed: a certificate costs several hundred euros a year. That's why SmartScreen warns you the first time.
+
+An unsigned app that watches the keyboard and reads the clipboard can also look like spyware to some antivirus engines, so a false alarm can happen. To check:
+
+- Releases are built by GitHub Actions from the code in this repository ([`release.yml`](.github/workflows/release.yml)).
+- Upload the installer to [VirusTotal](https://www.virustotal.com) before running it.
+- Or build Plume yourself (below).
+
+If Microsoft Defender flags Plume, please [open an issue](https://github.com/Joaonino91/plume/issues): false positives get reported to Microsoft.
+
+## Build it yourself
+
+You need Windows 10 or 11, [Rust](https://rustup.rs), the [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) ("Desktop development with C++") and [Node.js LTS](https://nodejs.org).
+
+```powershell
+git clone https://github.com/Joaonino91/plume.git
+cd plume
+npm ci
+npm run tauri dev
+```
+
+To build the installer:
+
+```powershell
+npm run tauri build -- --bundles nsis
+```
+
+It lands in `src-tauri/target/release/bundle/nsis/`.
+
+**Demo mode**: `npm run dev`, then open <http://localhost:1420> in a browser. The interface runs on its own, with sample texts, without any key or AI call. Parameters let you pick what to show, for example `?view=settings&lang=de&theme=dark` (`view`: popup, settings, onboarding; `tab`: translate, rewrite; `theme`: light, dark, system).
+
+**Tests**:
+
+```powershell
+npm test
+cd src-tauri
+cargo test
+```
+
+`npm test` checks the word-by-word diff and that every translation file has the same keys. `cargo test` checks the prompts, the Ctrl + C + C detection, the streaming, the clean-up of the result and the API errors.
+
+### Project layout
+
+```
+src/                 interface (HTML, CSS, TypeScript, Vite)
+  i18n/              interface languages
+  lib/               diff, calls to the Rust core
+  views/             popup, settings, first launch
+src-tauri/           Rust core (Tauri 2)
+  src/hotkey/        Ctrl + C + C detection
+  src/paste_back/    Replace
+  src/providers.rs   the AIs and their addresses
+  src/ai.rs          API calls, with streaming
+  src/prompts.rs     instructions sent to the AI
+  src/secrets.rs     API keys in the Windows vault
+```
+
+## Add an interface language
+
+1. Copy `src/i18n/fr.json` (the reference) or `src/i18n/en.json` to `src/i18n/<code>.json`, for example `pt.json`, and translate the values. Keep the keys and the `{placeholders}` as they are.
+2. Add a line to `src/i18n/languages.json`, for example `{ "code": "pt", "name": "Português" }`.
+3. Run `npm test`: it checks that your file has exactly the same keys.
+
+Tone: direct and informal (like "tu" in French), short sentences, no em dash. Key names follow local usage (Strg + C + C in German). Don't translate "Plume" or "Joaonino91". More in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Security
+
+To report a security issue, read [SECURITY.md](SECURITY.md). Please don't open a public issue for it.
+
+## License
+
+[MIT](LICENSE), by Joaonino91.
+
+Plume uses the [Figtree](https://github.com/erikdkennedy/figtree) font (SIL Open Font License 1.1, see [`src/assets/fonts/OFL.txt`](src/assets/fonts/OFL.txt)) and is built with [Tauri](https://tauri.app).

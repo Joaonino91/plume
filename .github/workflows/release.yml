@@ -1,0 +1,48 @@
+# Fabrique l'installateur Windows quand une version est étiquetée (par exemple v1.0.0) et prépare
+# une release en brouillon. Avant de la publier : analyser l'installateur sur VirusTotal et relire les notes.
+# L'étiquette doit correspondre à la version de src-tauri/tauri.conf.json.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Installateur Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Installer les dépendances de l'interface
+        run: npm ci
+
+      - name: Compiler Plume et préparer la release
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tauriScript: npm run tauri
+          args: --bundles nsis
+          tagName: ${{ github.ref_name }}
+          releaseName: Plume ${{ github.ref_name }}
+          releaseDraft: true
+          releaseBody: |
+            **Français.** Télécharge `Plume_…_x64-setup.exe` ci-dessous, puis lance-le. Windows peut afficher un écran bleu (SmartScreen) parce que Plume n'est pas signé : clique sur « Informations complémentaires », puis sur « Exécuter quand même ». Le README explique pourquoi et comment vérifier le fichier.
+
+            **English.** Download `Plume_…_x64-setup.exe` below and run it. Windows may show a blue SmartScreen screen because Plume isn't signed: click "More info", then "Run anyway". The README explains why and how to check the file.

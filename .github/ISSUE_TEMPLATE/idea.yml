@@ -1,0 +1,11 @@
+name: Idea / Idée
+description: Suggest an improvement or a new language. / Propose une amélioration ou une nouvelle langue.
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea / Ton idée
+      description: What would you like Plume to do, and why? / Qu'aimerais-tu que Plume fasse, et pourquoi ?
+    validations:
+      required: true

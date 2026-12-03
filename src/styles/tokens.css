@@ -1,0 +1,196 @@
+/* Variables de couleur et de forme de Plume. Tout le reste de l'interface passe par elles. */
+
+:root {
+  color-scheme: light;
+
+  /* Thème clair */
+  --bg: #ffffff;
+  --panel: #f6f5f0;
+  --line: #e6e4dc;
+  --line-strong: #d3d0c6;
+  --text: #141414;
+  --muted: #6b6b70;
+  --active-bg: #141414;
+  --active-text: #ffffff;
+  --tab-active: #ffffff;
+  --shadow-tab: 0 1px 2px rgba(0, 0, 0, 0.12);
+  --focus: #141414;
+  /* Fond de la fenêtre : la couleur de fond, ou un dégradé (plus bas). */
+  --backdrop: var(--bg);
+  /* Fond des listes déroulantes : toujours opaque. */
+  --menu-bg: #ffffff;
+
+  /* Accent jaune (par défaut) : bouton principal et ajouts du diff uniquement */
+  --accent: #ffd60a;
+  --accent-text: #141414;
+  /* Les ajouts du diff prennent toujours la couleur d'accent choisie. */
+  --ins-bg: var(--accent);
+  --ins-text: var(--accent-text);
+
+  /* Suppressions du diff et texte d'erreur : #C8372D fait 5,2:1 sur blanc (#D64545 ne fait que 4,4:1) */
+  --del: #c8372d;
+  --error-text: #c8372d;
+
+  /* États */
+  --success: #1fa36a;
+  --warning: #f28c28;
+  --error: #d64545;
+
+  /* Typo et rayons */
+  --font: 'Figtree', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  --radius-zone: 11px;
+  --radius-button: 10px;
+  --radius-tabs: 12px;
+  --radius-tab: 10px;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #111111;
+  --panel: #1d1d1d;
+  --line: #2e2e2e;
+  --line-strong: #3d3d3d;
+  --text: #f5f5f2;
+  --muted: #9a9a9a;
+  --active-bg: #f5f5f2;
+  --active-text: #141414;
+  --tab-active: #2e2e2e;
+  --shadow-tab: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --focus: #f5f5f2;
+  --menu-bg: #1d1d1d;
+  --del: #ff7d72;
+  --error-text: #ff7d72;
+}
+
+/*
+ * Autres couleurs d'accent, en option. Le jaune reste la couleur
+ * par défaut et celle de Plume. Chaque couleur a sa version claire (texte blanc) et sa version sombre
+ * (couleur plus douce, texte foncé). Contraste du texte sur l'accent : au moins 4,9:1 partout.
+ * Elles remplacent le jaune pour le bouton principal et les ajouts du diff, et rien d'autre.
+ */
+:root {
+  --swatch-yellow: #ffd60a;
+  --swatch-green: #13804a;
+  --swatch-teal: #0b7a83;
+  --swatch-blue: #2d3cf0;
+  --swatch-purple: #7a35e8;
+  --swatch-pink: #cc2c7a;
+}
+
+:root[data-theme='dark'] {
+  --swatch-green: #6fdda0;
+  --swatch-teal: #5cd3dc;
+  --swatch-blue: #8a93ff;
+  --swatch-purple: #b99bff;
+  --swatch-pink: #ff8cc6;
+}
+
+/* Vert : 5,0:1 en clair, 9,5:1 en sombre */
+:root[data-accent='green'] {
+  --accent: var(--swatch-green);
+  --accent-text: #ffffff;
+}
+:root[data-theme='dark'][data-accent='green'] {
+  --accent-text: #06281a;
+}
+
+/* Turquoise : 5,1:1 en clair, 9,0:1 en sombre */
+:root[data-accent='teal'] {
+  --accent: var(--swatch-teal);
+  --accent-text: #ffffff;
+}
+:root[data-theme='dark'][data-accent='teal'] {
+  --accent-text: #04262a;
+}
+
+/* Bleu : 7,0:1 en clair, 6,9:1 en sombre */
+:root[data-accent='blue'] {
+  --accent: var(--swatch-blue);
+  --accent-text: #ffffff;
+}
+:root[data-theme='dark'][data-accent='blue'] {
+  --accent-text: #0d0f2a;
+}
+
+/* Violet : 6,0:1 en clair, 7,7:1 en sombre */
+:root[data-accent='purple'] {
+  --accent: var(--swatch-purple);
+  --accent-text: #ffffff;
+}
+:root[data-theme='dark'][data-accent='purple'] {
+  --accent-text: #1e0b45;
+}
+
+/* Rose : 5,0:1 en clair, 8,0:1 en sombre */
+:root[data-accent='pink'] {
+  --accent: var(--swatch-pink);
+  --accent-text: #ffffff;
+}
+:root[data-theme='dark'][data-accent='pink'] {
+  --accent-text: #3a0620;
+}
+
+/*
+ * Fonds de la fenêtre : uni par défaut, ou un dégradé
+ * doux en thème clair et profond en thème sombre. Sur un dégradé, les zones deviennent semi-transparentes
+ * pour laisser voir la couleur, et le gris et le rouge sont ajustés pour rester lisibles.
+ * Contrastes calculés sur chaque couleur du dégradé, zones comprises : au moins 5,3:1 en clair, 4,6:1 en sombre.
+ */
+:root {
+  --backdrop-plain: #ffffff;
+  --backdrop-honey: linear-gradient(160deg, #fff8e1, #ffe7c2);
+  --backdrop-dawn: linear-gradient(160deg, #ffede6, #f4e6ff);
+  --backdrop-lagoon: linear-gradient(160deg, #e3f7f6, #e1ebff);
+  --backdrop-mint: linear-gradient(160deg, #e8f8ec, #f4fadf);
+  --backdrop-lavender: linear-gradient(160deg, #eee9ff, #e3eeff);
+}
+
+:root[data-theme='dark'] {
+  --backdrop-plain: #111111;
+  --backdrop-honey: linear-gradient(160deg, #2b2411, #1c150b);
+  --backdrop-dawn: linear-gradient(160deg, #2c1b24, #1d1830);
+  --backdrop-lagoon: linear-gradient(160deg, #0f2729, #111b30);
+  --backdrop-mint: linear-gradient(160deg, #11261a, #1b2412);
+  --backdrop-lavender: linear-gradient(160deg, #1f1938, #131b32);
+}
+
+:root[data-backdrop='honey'] {
+  --backdrop: var(--backdrop-honey);
+}
+:root[data-backdrop='dawn'] {
+  --backdrop: var(--backdrop-dawn);
+}
+:root[data-backdrop='lagoon'] {
+  --backdrop: var(--backdrop-lagoon);
+}
+:root[data-backdrop='mint'] {
+  --backdrop: var(--backdrop-mint);
+}
+:root[data-backdrop='lavender'] {
+  --backdrop: var(--backdrop-lavender);
+}
+
+/* Zones semi-transparentes sur un dégradé, thème clair */
+:root[data-backdrop]:not([data-backdrop='plain']) {
+  --bg: rgba(255, 255, 255, 0.72);
+  --panel: rgba(255, 255, 255, 0.55);
+  --line: rgba(20, 20, 20, 0.1);
+  --line-strong: rgba(20, 20, 20, 0.2);
+  --tab-active: #ffffff;
+  --muted: #5e5e63;
+  --del: #b02a21;
+  --error-text: #b02a21;
+}
+
+/* Zones semi-transparentes sur un dégradé, thème sombre */
+:root[data-theme='dark'][data-backdrop]:not([data-backdrop='plain']) {
+  --bg: rgba(255, 255, 255, 0.06);
+  --panel: rgba(255, 255, 255, 0.07);
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.18);
+  --tab-active: rgba(255, 255, 255, 0.16);
+  --muted: #ababab;
+  --del: #ff8a80;
+  --error-text: #ff8a80;
+}

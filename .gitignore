@@ -1,0 +1,33 @@
+# Dépendances et fichiers de compilation
+node_modules/
+dist/
+target/
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Éditeurs et systèmes
+.vs/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Fichiers locaux et secrets
+.env
+.env.*
+*.local
+*.pem
+*.key
+*.pfx
+*.p12
+.claude/
+
+# Journaux
+*.log
+npm-debug.log*
+
+# Archives
+*.zip
