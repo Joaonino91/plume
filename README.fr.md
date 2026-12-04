@@ -33,7 +33,7 @@
 
 ## Ce que fait Plume
 
-- **Traduire** : Auto (français ⇄ anglais), ou vers le français, l'anglais, l'espagnol, le portugais, l'italien, l'allemand, le néerlandais, l'indonésien, le malais, le chinois simplifié, le japonais, le coréen ou l'arabe.
+- **Traduire** : Auto (vers la langue de ton Windows, ou vers l'anglais si le texte y est déjà), ou vers le français, l'anglais, l'espagnol, le portugais, l'italien, l'allemand, le néerlandais, l'indonésien, le malais, le chinois simplifié, le japonais, le coréen ou l'arabe.
 - **Réécrire** : Corriger, Améliorer, Pro, Décontracté, Plus court, ou ta propre consigne. **Voir les changements** surligne ce qui a changé, mot à mot.
 - **Ton IA, ta clé** : Claude, ChatGPT, Gemini, Mistral, Grok ou DeepSeek, avec trois modèles chacune (Rapide, Équilibré, Max).
 - **Tes règles d'écriture**, ajoutées à chaque demande. Par défaut : pas de tiret cadratin, garde mon style naturel.
@@ -91,6 +91,7 @@ Plume n'a pas de serveur. Ton texte part directement de ton PC vers l'IA de ton 
 </p>
 
 - **Réseau** : Plume se connecte seulement à l'API de l'IA de ton choix, à une adresse fixe de la liste [`src-tauri/src/providers.rs`](src-tauri/src/providers.rs). Aucune télémétrie, aucune statistique, aucune recherche de mise à jour.
+- **Langue de ton texte** : en Traduire, Plume la reconnaît sur ton PC (alphabet, mots courants). Quand il n'y arrive pas, souvent pour un mot seul, il demande d'abord à la même IA de quelle langue il s'agit, puis il traduit. Le code est dans [`src-tauri/src/language.rs`](src-tauri/src/language.rs).
 - **Clés API** : une par IA, rangée dans le Gestionnaire d'identification de Windows. Jamais dans un fichier, jamais dans les journaux, jamais affichée en entier (seulement les 4 derniers caractères). L'interface ne reçoit jamais la clé : tous les appels à l'API partent du cœur Rust de Plume. Tu peux supprimer une clé dans les réglages.
 - **Réglages** : un fichier JSON dans `%APPDATA%\io.github.joaonino91.plume\`, sans aucune clé.
 - **Clavier** : pour repérer Ctrl + C + C dans toutes les apps, Plume utilise un hook clavier bas niveau de Windows (`SetWindowsHookExW` avec `WH_KEYBOARD_LL`). Avec ce type de hook, Windows fait passer chaque touche par Plume. Plume compare seulement le code de la touche avec Ctrl et C : toutes les autres touches sont ignorées et transmises aussitôt. Quand Ctrl ou C bouge, Plume regarde aussi si Shift, Alt ou Win sont enfoncés, pour laisser tranquilles les raccourcis comme Ctrl + Shift + C. Plume ne bloque jamais une touche et n'en enregistre, garde ni envoie aucune. Le code est dans [`src-tauri/src/hotkey/`](src-tauri/src/hotkey/).
@@ -157,6 +158,7 @@ src-tauri/           cœur Rust (Tauri 2)
   src/paste_back/    Remplacer
   src/providers.rs   les IA et leurs adresses
   src/ai.rs          appels aux API, en streaming
+  src/language.rs    langue du texte, langue cible d'Auto
   src/prompts.rs     consignes envoyées à l'IA
   src/secrets.rs     clés API dans le coffre-fort de Windows
 ```

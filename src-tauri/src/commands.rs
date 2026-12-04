@@ -9,7 +9,7 @@ use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::{
-    ai, i18n,
+    ai, i18n, language,
     error::ErrorCode,
     paste_back,
     prompts::{self, Task},
@@ -258,6 +258,8 @@ struct AiEvent {
     kind: &'static str,
     text: Option<String>,
     error: Option<ErrorCode>,
+    /// Traduire en Auto : la langue choisie par Plume, que l'interface affiche à côté de « Auto ».
+    auto_target: Option<&'static str>,
 }
 
 fn emit_ai(app: &AppHandle, event: AiEvent) {
@@ -280,60 +282,58 @@ pub fn run_ai(app: AppHandle, state: State<'_, AppState>, request: AiRequest) ->
     let provider = provider(&settings.provider)?;
     let key = secrets::load(provider.id).ok_or(ErrorCode::InvalidKey)?;
 
-    let target = if TRANSLATE_TARGETS.contains(&request.target.as_str()) { request.target.as_str() } else { "auto" };
+    let translate = request.tab == "translate";
+    let target: &'static str = TRANSLATE_TARGETS.iter().copied().find(|&t| t == request.target).unwrap_or("auto");
     let instruction: Option<String> = request
         .instruction
         .map(|i| i.trim().chars().take(MAX_INSTRUCTION_CHARS).collect::<String>())
         .filter(|i| !i.is_empty());
-    let mode = if request.mode == "custom" && instruction.is_some() {
+    let mode: &'static str = if request.mode == "custom" && instruction.is_some() {
         "custom"
-    } else if REWRITE_MODES.contains(&request.mode.as_str()) {
-        request.mode.as_str()
     } else {
-        "fix"
-    };
-    let task = if request.tab == "translate" {
-        Task::Translate { target }
-    } else {
-        Task::Rewrite { mode, instruction: instruction.as_deref() }
+        REWRITE_MODES.iter().copied().find(|&m| m == request.mode).unwrap_or("fix")
     };
     // Règles perso : celles de l'utilisateur, sinon le texte par défaut dans la langue de l'interface.
-    let rules = settings
-        .rules
-        .clone()
-        .unwrap_or_else(|| i18n::t(&state.ui_lang(), "settings.rules.default"));
-    let prompt = prompts::build(task, &text, &rules);
+    let ui_lang = state.ui_lang();
+    let rules = settings.rules.clone().unwrap_or_else(|| i18n::t(&ui_lang, "settings.rules.default"));
+    // Auto traduit vers la langue de l'utilisateur (language.rs).
+    let home = language::home_language(&ui_lang);
 
     let models = settings.models_for(provider.id);
+    // La petite question « quelle langue ? » part toujours vers le modèle Rapide.
+    let name_model = models.fast.clone();
     let (model, effort) = match settings.model_tier.as_str() {
         "fast" => (models.fast, "low"),
         "max" => (models.max, "medium"),
         _ => (models.balanced, "low"),
     };
-    let req = ai::Request {
-        system: prompt.system,
-        user: prompt.user,
-        model,
-        max_tokens: ai::max_tokens_for(&text),
-        effort,
-    };
+    let max_tokens = ai::max_tokens_for(&text);
 
     let id = request.id;
     let strip = settings.strip_em_dashes;
     let http = state.http.clone();
     let task_app = app.clone();
     let handle = tauri::async_runtime::spawn(async move {
+        let (prompt, auto_target) = if translate {
+            let prepared = language::prepare_translation(&http, provider, &key, name_model, &text, target, home).await;
+            let task = Task::Translate { target: prepared.target, source: prepared.source.as_deref() };
+            (prompts::build(task, &text, &rules), (target == "auto").then_some(prepared.target))
+        } else {
+            let task = Task::Rewrite { mode, instruction: instruction.as_deref(), lang: language::detect(&text) };
+            (prompts::build(task, &text, &rules), None)
+        };
+        let req = ai::Request { system: prompt.system, user: prompt.user, model, max_tokens, effort };
         let mut raw = String::new();
         let result = ai::stream(&http, provider, &key, &req, |chunk| {
             raw.push_str(chunk);
             let text = Some(prompts::clean_output(&raw, strip));
-            emit_ai(&task_app, AiEvent { id, kind: "chunk", text, error: None });
+            emit_ai(&task_app, AiEvent { id, kind: "chunk", text, error: None, auto_target });
         })
         .await;
         let text = Some(prompts::clean_output(&raw, strip));
         let event = match result {
-            Ok(()) => AiEvent { id, kind: "done", text, error: None },
-            Err(code) => AiEvent { id, kind: "error", text, error: Some(code) },
+            Ok(()) => AiEvent { id, kind: "done", text, error: None, auto_target },
+            Err(code) => AiEvent { id, kind: "error", text, error: Some(code), auto_target },
         };
         emit_ai(&task_app, event);
         if let Some(state) = task_app.try_state::<AppState>() {

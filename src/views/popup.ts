@@ -33,9 +33,16 @@ const popup = {
    * Plume place le curseur sur Remplacer : il suffit d'appuyer sur Entrée.
    */
   focusReplace: false,
+  /** Traduire en Auto : la langue choisie par Plume pour le dernier résultat, affichée à côté de « Auto ». */
+  autoTarget: null as string | null,
   /** Numéro de la demande en cours : les réponses d'une demande plus ancienne sont ignorées. */
   job: Date.now(),
 };
+
+/** « Auto », puis la langue choisie par Plume quand elle est connue : « Auto · Anglais ». */
+function autoLabel(): string {
+  return popup.autoTarget ? `${t('lang.auto')} · ${t(`lang.${popup.autoTarget}`)}` : t('lang.auto');
+}
 let editTimer: number | undefined;
 let copiedTimer: number | undefined;
 
@@ -155,7 +162,7 @@ export function renderPopup(app: App): HTMLElement {
             run(app, 'change');
           },
         },
-        ...TRANSLATE_TARGETS.map((code) => h('option', { value: code }, t(`lang.${code}`))),
+        ...TRANSLATE_TARGETS.map((code) => h('option', { value: code }, code === 'auto' ? autoLabel() : t(`lang.${code}`))),
       );
       select.value = app.snap.settings.translateTarget;
       options.replaceChildren(h('span', { class: 'options-label' }, t('popup.translateTo')), select);
@@ -377,6 +384,11 @@ function run(app: App, trigger: Trigger): void {
 export function handleAiEvent(app: App, event: AiEvent): void {
   if (event.id !== popup.job) return; // réponse d'une demande remplacée entre-temps
   popup.result = event.text ?? '';
+  if (event.autoTarget && event.autoTarget !== popup.autoTarget) {
+    popup.autoTarget = event.autoTarget;
+    const option = document.querySelector<HTMLOptionElement>('.options option[value="auto"]');
+    if (option) option.textContent = autoLabel();
+  }
   if (event.kind === 'chunk') {
     renderResult(app);
     return;

@@ -67,7 +67,7 @@
   "popup.status.ready": "Prêt : {shortcut} dans n'importe quelle app",
   "popup.status.paused": "Détection en pause",
   "popup.status.writing": "Plume écrit…",
-  "lang.auto": "Auto (FR ⇄ EN)",
+  "lang.auto": "Auto",
   "lang.fr": "Français",
   "lang.en": "Anglais",
   "lang.es": "Espagnol",

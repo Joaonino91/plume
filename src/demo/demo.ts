@@ -156,7 +156,7 @@ export function installDemo(): () => void {
       autostart,
       paused: false,
       view,
-      version: '1.0.2',
+      version: '1.1.2',
     };
   };
 
@@ -171,7 +171,9 @@ export function installDemo(): () => void {
 
   const respond = (request: AiRequest): void => {
     const full = answer(request);
-    const send = (kind: 'chunk' | 'done', text: string) => void emit('plume://ai', { id: request.id, kind, text, error: null });
+    // En Auto, la langue choisie par Plume : l'anglais pour l'exemple français, le français sinon.
+    const autoTarget = request.tab === 'translate' && request.target === 'auto' ? (full === SAMPLES.fr.translate.result ? 'en' : 'fr') : null;
+    const send = (kind: 'chunk' | 'done', text: string) => void emit('plume://ai', { id: request.id, kind, text, error: null, autoTarget });
     if (!stream) {
       send('done', full);
       return;

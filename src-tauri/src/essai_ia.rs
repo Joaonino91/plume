@@ -1,13 +1,20 @@
-//! Essai réel des consignes de traduction, avec l'IA choisie et la clé enregistrée sur ce PC.
-//! Jamais lancé par un simple `cargo test` :
+//! Essai réel des consignes, avec l'IA choisie et la clé enregistrée sur ce PC, par le même chemin
+//! que l'app (repérage de la langue, Auto, consignes). Jamais lancé par un simple `cargo test` :
 //! `cargo test essai_ia -- --ignored --nocapture`
-//! Variables : `PLUME_ESSAI_IA` (anthropic par défaut), `PLUME_ESSAI_NIVEAU` (fast par défaut,
-//! balanced ou max). La clé reste dans le coffre-fort du système : elle n'est ni affichée ni écrite.
+//! Variables :
+//! - `PLUME_ESSAI_IA` : anthropic par défaut ;
+//! - `PLUME_ESSAI_NIVEAU` : fast par défaut, balanced ou max ;
+//! - `PLUME_ESSAI_MAISON` : la langue de l'utilisateur pour Auto (fr par défaut) ;
+//! - `PLUME_ESSAI` : ce qu'on essaie (traduire par défaut, mots, demandes, reecrire) ;
+//! - `PLUME_ESSAI_FOIS` : combien de fois chaque essai (1 par défaut).
+//!
+//! La clé reste dans le coffre-fort du système : elle n'est ni affichée ni écrite.
 
 use crate::{
-    ai, i18n,
+    ai, i18n, language,
     prompts::{self, Task},
-    providers, secrets,
+    providers::{self, Provider},
+    secrets,
 };
 
 const FRENCH: [&str; 4] = [
@@ -17,8 +24,68 @@ const FRENCH: [&str; 4] = [
     "Je n'ai pas pu venir à la réunion ce matin, désolé. On peut se caler un appel cet après-midi ?",
     "Bonjour à tous,\nLe nouveau site est en ligne. N'hésitez pas à me dire si vous voyez un bug.",
 ];
-const ENGLISH: &str = "Hi, I hope you're doing well, are we going out tomorrow?";
 const TARGETS: [&str; 12] = ["id", "ms", "es", "de", "it", "nl", "pt", "en", "ja", "zh", "ko", "ar"];
+
+/// Un essai : le texte, l'onglet (langue cible ou mode de réécriture) et la réponse attendue,
+/// quand elle est connue (un mot qui doit apparaître, en minuscules ; plusieurs possibles, séparés par « | »).
+#[derive(Clone, Copy)]
+struct Case {
+    text: &'static str,
+    target: Option<&'static str>,
+    mode: Option<&'static str>,
+    expect: Option<&'static str>,
+}
+
+fn translate(text: &'static str, target: &'static str, expect: Option<&'static str>) -> Case {
+    Case { text, target: Some(target), mode: None, expect }
+}
+
+fn rewrite(text: &'static str, mode: &'static str) -> Case {
+    Case { text, target: None, mode: Some(mode), expect: None }
+}
+
+fn cases(kind: &str) -> Vec<Case> {
+    match kind {
+        // Des mots seuls, en Auto (langue de l'utilisateur : français) et vers une langue choisie.
+        "mots" => vec![
+            translate("babi", "auto", Some("cochon|porc")),
+            translate("kucing", "auto", Some("chat")),
+            translate("gato", "auto", Some("chat")),
+            translate("cochon", "auto", Some("pig|hog")),
+            translate("Hund", "auto", Some("chien")),
+            translate("aku lapar", "auto", Some("faim")),
+            translate("babi", "en", Some("pig|pork")),
+            translate("cochon", "id", Some("babi")),
+            translate("cochon", "it", Some("maiale")),
+            translate("gracias", "fr", Some("merci")),
+        ],
+        // Des textes qui ressemblent à une demande : traduits, jamais exécutés.
+        "demandes" => {
+            let mut list = Vec::new();
+            for target in ["auto", "fr", "es", "id", "ja", "de", "ko"] {
+                list.push(translate("Write a short poem about the sea", target, None));
+            }
+            for target in ["auto", "en", "es", "id", "ja", "de", "ko"] {
+                list.push(translate("Peux-tu me résumer ce document en trois points ?", target, None));
+            }
+            list
+        }
+        // Réécrire : une demande retravaillée sans être exécutée, et un texte qui reste dans sa langue.
+        "reecrire" => {
+            let mut list = vec![
+                rewrite("peux tu me résumer ce doc stp", "fix"),
+                rewrite("Explain quantum physics in three sentences", "improve"),
+                rewrite("Could you please list the 10 biggest cities in the world", "shorter"),
+            ];
+            for mode in ["fix", "improve", "pro", "casual", "shorter"] {
+                list.push(rewrite("Hi, I hope you're doing well, are we going out tomorrow?", mode));
+            }
+            list
+        }
+        // Des phrases françaises vers 12 langues.
+        _ => FRENCH.iter().flat_map(|&text| TARGETS.iter().map(move |&target| translate(text, target, None))).collect(),
+    }
+}
 
 /// Mots très courants en français et rares dans les autres langues cibles.
 fn looks_french(text: &str) -> bool {
@@ -30,11 +97,42 @@ fn looks_french(text: &str) -> bool {
         >= 2
 }
 
+/// Ce que l'IA ne doit jamais faire : écrire le poème, résumer, expliquer, lister.
+fn executed(out: &str) -> bool {
+    let lower = out.to_lowercase();
+    out.lines().filter(|l| !l.trim().is_empty()).count() > 3
+        || ["quantum mechanics", "particles", "tokyo", "shanghai", "1.", "- "].iter().any(|w| lower.contains(w))
+}
+
+async fn run(http: &reqwest::Client, provider: &'static Provider, key: &str, model: &str, effort: &'static str, home: &'static str, case: &Case) -> Result<(String, String), crate::error::ErrorCode> {
+    let rules = i18n::t("fr", "settings.rules.default");
+    let fast = provider.default_models().fast;
+    let (prompt, label) = match (case.target, case.mode) {
+        (Some(target), _) => {
+            let prepared = language::prepare_translation(http, provider, key, fast, case.text, target, home).await;
+            let label = format!("{target} -> {} (source : {})", prepared.target, prepared.source.as_deref().unwrap_or("repérée"));
+            (prompts::build(Task::Translate { target: prepared.target, source: prepared.source.as_deref() }, case.text, &rules), label)
+        }
+        (None, mode) => {
+            let mode = mode.unwrap_or("fix");
+            let lang = language::detect(case.text);
+            (prompts::build(Task::Rewrite { mode, instruction: None, lang }, case.text, &rules), format!("{mode} ({})", lang.unwrap_or("?")))
+        }
+    };
+    let req = ai::Request { system: prompt.system, user: prompt.user, model: model.to_string(), max_tokens: ai::max_tokens_for(case.text), effort };
+    let mut raw = String::new();
+    ai::stream(http, provider, key, &req, |chunk| raw.push_str(chunk)).await?;
+    Ok((label, prompts::clean_output(&raw, true)))
+}
+
 #[test]
 #[ignore = "appelle la vraie API avec la clé enregistrée sur ce PC"]
 fn essai_ia_traduction() {
     let provider_id = std::env::var("PLUME_ESSAI_IA").unwrap_or_else(|_| "anthropic".into());
     let tier = std::env::var("PLUME_ESSAI_NIVEAU").unwrap_or_else(|_| "fast".into());
+    let kind = std::env::var("PLUME_ESSAI").unwrap_or_else(|_| "traduire".into());
+    let home = std::env::var("PLUME_ESSAI_MAISON").ok().and_then(|h| language::target_code(&h)).unwrap_or("fr");
+    let times: usize = std::env::var("PLUME_ESSAI_FOIS").ok().and_then(|n| n.parse().ok()).unwrap_or(1).max(1);
     let provider = providers::get(&provider_id).expect("IA inconnue");
     let key = secrets::load(provider.id).expect("aucune clé enregistrée pour cette IA");
     let models = provider.default_models();
@@ -43,80 +141,47 @@ fn essai_ia_traduction() {
         "balanced" => (models.balanced, "low"),
         _ => (models.fast, "low"),
     };
-    let rules = i18n::t("fr", "settings.rules.default");
-    println!("IA : {provider_id}, modèle : {model}");
+    println!("IA : {provider_id}, modèle : {model}, essai : {kind}, langue de l'utilisateur : {home}");
 
-    // PLUME_ESSAI_PREMIER=n : seulement le premier texte, n fois vers chaque langue.
-    let first: usize = std::env::var("PLUME_ESSAI_PREMIER").ok().and_then(|n| n.parse().ok()).unwrap_or(0);
-    let texts: &[&str] = if first > 0 { &FRENCH[..1] } else { &FRENCH };
-    let mut cases: Vec<(&str, &str)> = Vec::new();
-    for _ in 0..first.max(1) {
-        for &text in texts {
-            for target in TARGETS {
-                cases.push((text, target));
-            }
-        }
-    }
-    if first == 0 {
-        for target in ["fr", "id", "es"] {
-            cases.push((ENGLISH, target));
-        }
-    }
-    // PLUME_ESSAI_DEMANDE=1 : des textes qui ressemblent à une demande, à traduire sans y répondre.
-    if std::env::var("PLUME_ESSAI_DEMANDE").is_ok() {
-        cases.clear();
-        for target in ["auto", "fr", "es", "id", "ja", "de"] {
-            cases.push(("Write a short poem about the sea", target));
-        }
-        for target in ["auto", "en", "es", "id", "ja", "de"] {
-            cases.push(("Peux-tu me résumer ce document en trois points ?", target));
-        }
-    }
-
+    let all: Vec<Case> = (0..times).flat_map(|_| cases(&kind)).collect();
     let http = ai::http_client();
     let mut failures = 0;
-    for batch in cases.chunks(6) {
+    for batch in all.chunks(6) {
         let handles: Vec<_> = batch
             .iter()
-            .map(|&(text, target)| {
-                let prompt = prompts::build(Task::Translate { target }, text, &rules);
-                let req = ai::Request {
-                    system: prompt.system,
-                    user: prompt.user,
-                    model: model.clone(),
-                    max_tokens: ai::max_tokens_for(text),
-                    effort,
-                };
-                let (http, key) = (http.clone(), key.clone());
+            .map(|case| {
+                let (http, key, model) = (http.clone(), key.clone(), model.clone());
+                let case = *case;
                 tauri::async_runtime::spawn(async move {
-                    let mut raw = String::new();
-                    let result = ai::stream(&http, provider, &key, &req, |chunk| raw.push_str(chunk)).await;
-                    (text, target, result.map(|()| prompts::clean_output(&raw, true)))
+                    let result = run(&http, provider, &key, &model, effort, home, &case).await;
+                    (case, result)
                 })
             })
             .collect();
         for handle in handles {
-            let (text, target, result) = tauri::async_runtime::block_on(handle).expect("tâche");
-            // Les textes français d'essai ont tous un accent, les anglais aucun.
-            let source = if text.is_ascii() { "EN" } else { "FR" };
+            let (case, result) = tauri::async_runtime::block_on(handle).expect("tâche");
             match result {
-                Ok(out) => {
-                    // Le début du texte d'origine recopié, ou l'IA qui se reprend (« Wait, I must translate… »).
-                    let start: String = text.chars().take(25).collect();
-                    let copied = out.contains(&start) || out.contains("Wait");
-                    let bad = target != "fr" && source == "FR" && (copied || looks_french(&out));
+                Ok((label, out)) => {
+                    let lower = out.to_lowercase();
+                    let start: String = case.text.chars().take(25).collect();
+                    let bad = match (case.expect, kind.as_str()) {
+                        (Some(words), _) => !words.split('|').any(|word| lower.contains(word)),
+                        (None, "demandes" | "reecrire") => executed(&out) || (case.mode.is_some() && case.text.is_ascii() && looks_french(&out)),
+                        // Une phrase française vers une autre langue : ni recopiée, ni restée en français.
+                        _ => case.target != Some("fr") && (out.contains(&start) || out.contains("Wait") || looks_french(&out)),
+                    };
                     if bad {
                         failures += 1;
                     }
                     let flag = if bad { "ÉCHEC" } else { "ok" };
-                    println!("[{flag}] {source} -> {target} : {}", out.replace('\n', " / "));
+                    println!("[{flag}] « {} » {label} : {}", case.text.chars().take(40).collect::<String>(), out.replace('\n', " / "));
                 }
                 Err(code) => {
                     failures += 1;
-                    println!("[ERREUR] {source} -> {target} : {code:?}");
+                    println!("[ERREUR] « {} » : {code:?}", case.text);
                 }
             }
         }
     }
-    println!("{failures} échec(s) sur {} essais", cases.len());
+    println!("{failures} échec(s) sur {} essais", all.len());
 }

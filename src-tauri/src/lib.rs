@@ -9,6 +9,7 @@ mod error;
 mod essai_ia;
 mod hotkey;
 mod i18n;
+mod language;
 mod paste_back;
 mod prompts;
 mod providers;

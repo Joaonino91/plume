@@ -110,6 +110,8 @@ export interface AiEvent {
   kind: 'chunk' | 'done' | 'error';
   text: string | null;
   error: unknown;
+  /** Traduire en Auto : la langue choisie par Plume (un code de `TRANSLATE_TARGETS`). */
+  autoTarget?: string | null;
 }
 
 export const api = {
