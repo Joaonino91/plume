@@ -5,6 +5,8 @@ mod ai;
 mod capture;
 mod commands;
 mod error;
+#[cfg(test)]
+mod essai_ia;
 mod hotkey;
 mod i18n;
 mod paste_back;
