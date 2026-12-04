@@ -69,8 +69,6 @@ export interface Settings {
   rewriteMode: string;
   showChanges: boolean;
   onboardingDone: boolean;
-  /** Chercher une fois par jour si une nouvelle version de Plume est publiée sur GitHub. */
-  checkUpdates: boolean;
 }
 
 export interface KeyStatus {
@@ -92,8 +90,6 @@ export interface AppSnapshot {
   paused: boolean;
   view: View;
   version: string;
-  /** Nouvelle version de Plume trouvée sur GitHub (« 1.2.0 »), sinon `null`. */
-  update: string | null;
 }
 
 /** Une demande de traduction ou de réécriture. */
@@ -141,10 +137,6 @@ export const api = {
   /** Lance une traduction ou une réécriture ; la réponse arrive par `onAi`. */
   runAi: (request: AiRequest) => invoke<void>('run_ai', { request }),
   cancelAi: () => invoke<void>('cancel_ai'),
-  /** « Vérifier maintenant » : la nouvelle version de Plume, ou `null` s'il est à jour. */
-  checkUpdates: () => invoke<string | null>('check_updates'),
-  /** Ouvre dans le navigateur la page de la dernière version de Plume. */
-  openUpdatePage: () => invoke<void>('open_update_page'),
 };
 
 export function onAi(callback: (event: AiEvent) => void): Promise<UnlistenFn> {
@@ -183,11 +175,6 @@ export function onView(callback: (view: View) => void): Promise<UnlistenFn> {
 /** La détection a été mise en pause ou relancée depuis la zone de notification. */
 export function onPaused(callback: (paused: boolean) => void): Promise<UnlistenFn> {
   return listen<boolean>('plume://paused', (event) => callback(event.payload));
-}
-
-/** Une nouvelle version de Plume a été trouvée (ou n'est plus à signaler : `null`). */
-export function onUpdate(callback: (version: string | null) => void): Promise<UnlistenFn> {
-  return listen<string | null>('plume://update', (event) => callback(event.payload));
 }
 
 const ERROR_CODES = [

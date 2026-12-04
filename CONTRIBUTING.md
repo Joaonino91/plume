@@ -29,7 +29,7 @@ The translation target languages (Translate tab) are a separate list, in `src-ta
 
 A few rules are part of what Plume promises its users. A pull request that breaks one won't be merged:
 
-- **No telemetry, no analytics.** Plume only connects to the API of the AI the user chose, at a fixed address in `src-tauri/src/providers.rs`, and at most once a day to GitHub to check for a new version (`src-tauri/src/update.rs`: it asks for the latest version number and sends nothing about the user; it can be turned off in the settings).
+- **No telemetry, no analytics.** The only network connection is the API of the AI the user chose, at a fixed address in `src-tauri/src/providers.rs`.
 - **API keys never leave the Rust core.** No Tauri command returns a key: only "a key is saved" and its last 4 characters. Keys live in the Windows vault, never in a file or a log.
 - **The keyboard is never spied on.** The hook only looks at Ctrl and C, never blocks a key and never records, stores or sends one.
 - **Text is sent only when the user starts a translation or a rewrite**, and never on its own above the length limit.

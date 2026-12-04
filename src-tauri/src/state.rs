@@ -4,7 +4,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
         Mutex, MutexGuard, PoisonError,
     },
-    time::{Duration, Instant, SystemTime},
+    time::{Duration, Instant},
 };
 
 use crate::{i18n, secrets::KeyStatus, settings::Settings, window::View};
@@ -27,11 +27,6 @@ pub struct AppState {
     job: Mutex<Option<(u64, tauri::async_runtime::JoinHandle<()>)>>,
     /// Style de fenêtre choisi au démarrage (« native » ou « rounded »).
     window_style: String,
-    /// Nouvelle version de Plume trouvée sur GitHub (« 1.2.0 »), s'il y en a une (update.rs).
-    update: Mutex<Option<String>>,
-    /// Moment de la dernière recherche de mise à jour réussie. L'heure du PC, pas un chronomètre :
-    /// elle continue d'avancer pendant la veille.
-    update_checked: Mutex<Option<SystemTime>>,
     pub http: reqwest::Client,
 }
 
@@ -51,8 +46,6 @@ impl AppState {
             dev_autostart: AtomicBool::new(false),
             source_window: Mutex::new(None),
             shown_at: Mutex::new(None),
-            update: Mutex::new(None),
-            update_checked: Mutex::new(None),
             http: crate::ai::http_client(),
         }
     }
@@ -153,31 +146,6 @@ impl AppState {
         if job.as_ref().is_some_and(|(current, _)| *current == id) {
             *job = None;
         }
-    }
-
-    /// Nouvelle version à signaler. Rien si l'utilisateur ne veut pas être prévenu.
-    pub fn update(&self) -> Option<String> {
-        if !lock(&self.settings).check_updates {
-            return None;
-        }
-        lock(&self.update).clone()
-    }
-
-    /// Retient la nouvelle version trouvée (ou aucune). Renvoie vrai si ça change quelque chose.
-    pub fn set_update(&self, version: Option<String>) -> bool {
-        let mut update = lock(&self.update);
-        let changed = *update != version;
-        *update = version;
-        changed
-    }
-
-    pub fn mark_update_checked(&self) {
-        *lock(&self.update_checked) = Some(SystemTime::now());
-    }
-
-    /// Faut-il chercher une mise à jour ? Oui si aucune recherche n'a réussi depuis `every`.
-    pub fn update_check_due(&self, every: Duration) -> bool {
-        lock(&self.update_checked).is_none_or(|at| at.elapsed().map_or(true, |elapsed| elapsed >= every))
     }
 
     pub fn dev_autostart(&self) -> bool {

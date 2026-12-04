@@ -443,25 +443,9 @@ option {
   color: var(--muted);
 }
 .status span {
-  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-/* Nouvelle version de Plume : un lien discret, à droite de la barre d'état. */
-.update-link {
-  flex: none;
-  margin-left: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  white-space: nowrap;
-  cursor: pointer;
 }
 .dot {
   flex: none;

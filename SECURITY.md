@@ -9,7 +9,7 @@ Useful details: your Windows version, Plume's version (shown at the bottom of th
 Things that matter most for Plume:
 
 - an API key that leaves the Windows vault, shows up in full, in a file, in the logs or in the interface;
-- a network connection to anything other than the API of the chosen AI and the daily update check on GitHub (`src-tauri/src/update.rs`), or that check sending anything about the user;
+- a network connection to anything other than the API of the chosen AI;
 - a key other than Ctrl and C being read, stored or sent;
 - text sent to an AI without the user starting a translation or a rewrite;
 - a way for web content or a copied text to run code in Plume.

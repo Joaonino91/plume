@@ -1,11 +1,11 @@
 import './styles/main.css';
 
-import { api, onAi, onCapture, onPaused, onUpdate, onView, type AppSnapshot, type View } from './lib/api';
+import { api, onAi, onCapture, onPaused, onView, type AppSnapshot, type View } from './lib/api';
 import type { App } from './lib/app';
 import { setLang } from './lib/i18n';
 import { applyAppearance } from './lib/theme';
 import { renderOnboarding } from './views/onboarding';
-import { focusPopup, handleAiEvent, loadCapturedText, renderPopup, updatePopupStatus, updatePopupUpdate } from './views/popup';
+import { focusPopup, handleAiEvent, loadCapturedText, renderPopup, updatePopupStatus } from './views/popup';
 import { renderSettings } from './views/settings';
 
 const root = document.getElementById('app') as HTMLElement;
@@ -113,12 +113,6 @@ async function boot(): Promise<void> {
   await onPaused((paused) => {
     snap = { ...snap, paused };
     updatePopupStatus(app);
-  });
-  // Nouvelle version de Plume trouvée sur GitHub : un lien discret dans la barre d'état de la popup.
-  // Les réglages ne sont pas redessinés (ça ferait perdre une saisie en cours) : ils l'affichent à la prochaine ouverture.
-  await onUpdate((update) => {
-    snap = { ...snap, update };
-    updatePopupUpdate(app);
   });
   // Ctrl + C + C : le Rust a lu la sélection et ouvre la popup. On y met le texte.
   await onCapture((text) => {

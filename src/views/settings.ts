@@ -38,7 +38,6 @@ export function renderSettings(app: App): HTMLElement {
     optionsSection(app),
     shortcutsSection(app),
     appearanceSection(app),
-    updateSection(app),
     h('p', { class: 'about' }, t('settings.about', { version: app.snap.version })),
   );
   return h('div', { class: 'view settings' }, bar, body);
@@ -482,36 +481,6 @@ function shortcutsSection(app: App): HTMLElement {
     h('label', { class: 'label', for: 'fallback-shortcut' }, t('settings.shortcuts.fallback')),
     shortcut,
     h('p', { class: 'hint' }, t('settings.shortcuts.fallbackHint')),
-  );
-}
-
-// Mises à jour : Plume regarde une fois par jour si une nouvelle version est publiée (activé par défaut).
-// Il n'installe rien tout seul : « Télécharger » ouvre la page de la nouvelle version.
-function updateSection(app: App): HTMLElement {
-  const [msg, setMsg] = message();
-  const download = h('button', { type: 'button', class: 'btn btn-small', hidden: true, onclick: () => void api.openUpdatePage() }, icon(ICONS.external), t('settings.update.download'));
-  const show = (version: string | null) => {
-    download.hidden = !version;
-    setMsg(version ? t('settings.update.available', { version }) : t('settings.update.upToDate'), 'ok');
-  };
-  const checkNow = h('button', { type: 'button', class: 'btn btn-small' }, t('settings.update.checkNow'));
-  checkNow.addEventListener('click', () => {
-    checkNow.disabled = true;
-    download.hidden = true;
-    setMsg(t('settings.update.checking'));
-    api
-      .checkUpdates()
-      .then(show)
-      .catch((error: unknown) => setMsg(error === 'offline' ? t('error.offline') : t('settings.update.failed'), 'error'))
-      .finally(() => (checkNow.disabled = false));
-  });
-  if (app.snap.update) show(app.snap.update);
-
-  return section(
-    t('settings.update.title'),
-    checkbox(t('settings.update.auto'), app.snap.settings.checkUpdates, (checkUpdates) => void app.update({ checkUpdates })),
-    h('div', { class: 'row' }, checkNow, download),
-    msg,
   );
 }
 
