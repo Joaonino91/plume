@@ -13,6 +13,8 @@
 <p align="center">
   <a href="https://github.com/Joaonino91/plume/releases/latest"><b>Download Plume</b></a>
   &nbsp;·&nbsp;
+  <a href="https://plumetext.com/#try"><b>Try it online</b></a>
+  &nbsp;·&nbsp;
   <a href="README.fr.md">Lire en français</a>
 </p>
 
@@ -41,6 +43,8 @@
 - Small: the installer weighs about 2.5 MB. Plume uses WebView2, already part of Windows.
 
 ## Install
+
+Want to see it first? [Try Plume online](https://plumetext.com/#try), right in your browser: no install, no key, free.
 
 1. Download `Plume_x64-setup.exe` from the [latest release](https://github.com/Joaonino91/plume/releases/latest).
 2. Run it. Plume installs for your Windows account only, without admin rights.
@@ -79,6 +83,8 @@ The API is billed by usage, separately from subscriptions like ChatGPT Plus or C
 ## Your data
 
 Plume has no server. Your text goes straight from your PC to the AI you chose, and only when you start a translation or a rewrite. That provider's privacy policy applies to it.
+
+This is about the app. The online trial on plumetext.com is different: your text goes through the site's server, which passes it to Mistral AI and doesn't keep it. [Details](https://plumetext.com/legal.html#trial)
 
 <p align="center">
   <img src=".github/readme/accueil-en.png" alt="Plume's welcome screen, which explains what it does with your data" width="400">
