@@ -139,8 +139,11 @@ export function installDemo(): () => void {
     rewriteMode: 'fix',
     showChanges: true,
     onboardingDone: withKey,
+    checkUpdates: true,
   };
   let autostart = true;
+  /** `?update=1.2.0` : fait comme si cette version était publiée sur GitHub. */
+  const update = params.get('update');
   const savedKeys: Record<string, string> = withKey ? { anthropic: 'Qd7x' } : {};
 
   const snapshot = (): AppSnapshot => {
@@ -156,7 +159,8 @@ export function installDemo(): () => void {
       autostart,
       paused: false,
       view,
-      version: '1.0.1',
+      version: '1.1.0',
+      update: settings.checkUpdates ? update : null,
     };
   };
 
@@ -219,8 +223,11 @@ export function installDemo(): () => void {
         case 'run_ai':
           respond(args.request as AiRequest);
           return null;
+        case 'check_updates':
+          return update;
         default:
-          // test_api_key, open_key_page, hide_window, copy_result, replace_result, restart_app, set_view, cancel_ai
+          // test_api_key, open_key_page, hide_window, copy_result, replace_result, restart_app, set_view, cancel_ai,
+          // open_update_page
           return null;
       }
     },

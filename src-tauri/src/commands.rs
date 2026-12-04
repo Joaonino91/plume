@@ -17,7 +17,7 @@ use crate::{
     secrets::{self, KeyStatus},
     settings::{self, Settings, REWRITE_MODES, TRANSLATE_TARGETS},
     state::AppState,
-    tray,
+    tray, update,
     window::{self, View, MAIN},
 };
 
@@ -42,6 +42,8 @@ pub struct AppSnapshot {
     paused: bool,
     view: View,
     version: String,
+    /// Nouvelle version de Plume trouvée sur GitHub (« 1.2.0 »), sinon rien.
+    update: Option<String>,
 }
 
 fn autostart_enabled(app: &AppHandle, state: &AppState) -> bool {
@@ -64,6 +66,7 @@ fn snapshot(app: &AppHandle, state: &AppState) -> AppSnapshot {
         paused: state.is_paused(),
         view: state.view(),
         version: app.package_info().version.to_string(),
+        update: state.update(),
     }
 }
 
@@ -100,11 +103,18 @@ pub fn save_settings(app: AppHandle, state: State<'_, AppState>, settings: Setti
     crate::hotkey::set_delay_ms(settings.double_copy_delay_ms);
     let shortcut_changed = settings.fallback_shortcut != previous.fallback_shortcut;
     let shortcut = settings.fallback_shortcut.clone();
+    let check_updates = settings.check_updates;
     state.set_settings(settings);
     if shortcut_changed {
         crate::shortcut::register(&app, &shortcut);
     }
-    if state.ui_lang() != previous_lang {
+    if check_updates != previous.check_updates {
+        // Coupé : la nouvelle version n'est plus signalée. Rallumé : on cherche tout de suite.
+        update::notify(&app);
+        if check_updates {
+            update::check_soon(&app);
+        }
+    } else if state.ui_lang() != previous_lang {
         tray::refresh(&app);
     }
     Ok(snapshot(&app, &state))
@@ -348,4 +358,17 @@ pub fn run_ai(app: AppHandle, state: State<'_, AppState>, request: AiRequest) ->
 #[tauri::command]
 pub fn cancel_ai(state: State<'_, AppState>) {
     state.cancel_job();
+}
+
+/// « Vérifier maintenant » dans les réglages : demande à GitHub le numéro de la dernière version.
+/// Renvoie la nouvelle version, ou rien si Plume est à jour.
+#[tauri::command]
+pub async fn check_updates(app: AppHandle) -> Result<Option<String>, ErrorCode> {
+    update::check(&app).await
+}
+
+/// Ouvre dans le navigateur la page de la dernière version de Plume (adresse fixe, update.rs).
+#[tauri::command]
+pub fn open_update_page(app: AppHandle) -> Result<(), ErrorCode> {
+    update::open_page(&app)
 }

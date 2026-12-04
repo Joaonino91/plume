@@ -155,6 +155,20 @@
   --backdrop-lavender: linear-gradient(160deg, #1f1938, #131b32);
 }
 
+/*
+ * Aperçus des fonds dans les réglages. Les vrais dégradés sont presque blancs en thème clair et
+ * presque noirs en thème sombre : en petit, ils disparaissent sur les boutons. Les aperçus gardent
+ * la teinte de chaque fond, en couleur moyenne, la même dans les deux thèmes.
+ * Contraste sur les zones sombres (#1d1d1d) : au moins 3,4:1.
+ */
+:root {
+  --swatch-backdrop-honey: linear-gradient(160deg, #cbb67b, #c0975e);
+  --swatch-backdrop-dawn: linear-gradient(160deg, #c87ea5, #7562bc);
+  --swatch-backdrop-lagoon: linear-gradient(160deg, #79c7ce, #597cc4);
+  --swatch-backdrop-mint: linear-gradient(160deg, #7ec89e, #8fbc62);
+  --swatch-backdrop-lavender: linear-gradient(160deg, #8d7ec8, #5c76c1);
+}
+
 :root[data-backdrop='honey'] {
   --backdrop: var(--backdrop-honey);
 }

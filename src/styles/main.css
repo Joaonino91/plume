@@ -443,9 +443,25 @@ option {
   color: var(--muted);
 }
 .status span {
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+/* Nouvelle version de Plume : un lien discret, à droite de la barre d'état. */
+.update-link {
+  flex: none;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  cursor: pointer;
 }
 .dot {
   flex: none;
@@ -566,7 +582,7 @@ textarea.field {
 .swatch-pink {
   background: var(--swatch-pink);
 }
-/* Aperçu des fonds de la fenêtre */
+/* Aperçu des fonds de la fenêtre (plus clair en thème sombre, voir tokens.css) */
 .backdrop-swatch {
   width: 14px;
   height: 14px;
@@ -576,19 +592,19 @@ textarea.field {
   background: var(--backdrop-plain);
 }
 .backdrop-honey {
-  background: var(--backdrop-honey);
+  background: var(--swatch-backdrop-honey);
 }
 .backdrop-dawn {
-  background: var(--backdrop-dawn);
+  background: var(--swatch-backdrop-dawn);
 }
 .backdrop-lagoon {
-  background: var(--backdrop-lagoon);
+  background: var(--swatch-backdrop-lagoon);
 }
 .backdrop-mint {
-  background: var(--backdrop-mint);
+  background: var(--swatch-backdrop-mint);
 }
 .backdrop-lavender {
-  background: var(--backdrop-lavender);
+  background: var(--swatch-backdrop-lavender);
 }
 :root[data-theme='dark'] .swatch {
   border-color: rgba(255, 255, 255, 0.25);

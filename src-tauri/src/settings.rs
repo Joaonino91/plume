@@ -82,6 +82,9 @@ pub struct Settings {
     pub rewrite_mode: String,
     pub show_changes: bool,
     pub onboarding_done: bool,
+    /// Chercher une fois par jour si une nouvelle version est publiée sur GitHub (update.rs).
+    /// Absent des fichiers écrits avant la 1.1.0 : activé, comme pour une nouvelle installation.
+    pub check_updates: bool,
 }
 
 impl Default for Settings {
@@ -112,6 +115,7 @@ impl Default for Settings {
             rewrite_mode: "fix".into(),
             show_changes: true,
             onboarding_done: false,
+            check_updates: true,
         }
     }
 }
@@ -281,6 +285,17 @@ mod tests {
         }
         let s = Settings { open_tab: "ailleurs".into(), ..Settings::default() }.sanitized();
         assert_eq!(s.open_tab, "translate");
+    }
+
+    #[test]
+    fn recherche_de_mises_a_jour_activee_par_defaut() {
+        assert!(Settings::default().check_updates);
+        // Un fichier écrit avant la 1.1.0 l'obtient aussi.
+        let old: Settings = serde_json::from_str(r#"{ "settingsVersion": 2, "theme": "dark" }"#).unwrap();
+        assert!(migrate(old).sanitized().check_updates);
+        // Le choix de l'utilisateur est gardé.
+        let off: Settings = serde_json::from_str(r#"{ "settingsVersion": 2, "checkUpdates": false }"#).unwrap();
+        assert!(!migrate(off).sanitized().check_updates);
     }
 
     #[test]

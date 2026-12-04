@@ -38,11 +38,12 @@
 - The result appears as it's written. You can edit it, copy it, paste it back with **Replace** or start again with **Retry** (Ctrl + Enter).
 - Light, dark or system theme, six accent colors and a few soft gradient backgrounds.
 - Interface in English, French, Spanish, German and Italian.
+- Plume lets you know when a new version is out (you can turn this off in the settings).
 - Small: the installer weighs about 2.5 MB. Plume uses WebView2, already part of Windows.
 
 ## Install
 
-1. Download `Plume_x.y.z_x64-setup.exe` from the [latest release](https://github.com/Joaonino91/plume/releases/latest).
+1. Download `Plume_x64-setup.exe` from the [latest release](https://github.com/Joaonino91/plume/releases/latest).
 2. Run it. Plume installs for your Windows account only, without admin rights.
 3. Windows may show a blue "Windows protected your PC" screen (SmartScreen), because Plume isn't code-signed. Click **More info**, then **Run anyway**. See [Antivirus and SmartScreen](#antivirus-and-smartscreen) to check the file first.
 
@@ -84,7 +85,8 @@ Plume has no server. Your text goes straight from your PC to the AI you chose, a
   <img src=".github/readme/accueil-en.png" alt="Plume's welcome screen, which explains what it does with your data" width="400">
 </p>
 
-- **Network**: Plume only connects to the API of the AI you chose, at a fixed address listed in [`src-tauri/src/providers.rs`](src-tauri/src/providers.rs). No telemetry, no analytics, no update checks.
+- **Network**: Plume connects to the API of the AI you chose, at a fixed address listed in [`src-tauri/src/providers.rs`](src-tauri/src/providers.rs), and to GitHub to find out whether a new version is out (next point). No telemetry, no analytics.
+- **Updates**: one minute after startup, then at most once a day, Plume asks GitHub for the number of the latest published version, at a fixed address (`api.github.com/repos/Joaonino91/plume/releases/latest`). Nothing else is sent: not your text, not your key, not your settings, not your version number. As with any web page, GitHub sees your IP address. If there's a new version, Plume says so in the popup and in its icon's menu. It never installs anything on its own: "Download" opens the new version's page. To stop it, untick "Let me know when a new version of Plume is out" in the settings. The code is in [`src-tauri/src/update.rs`](src-tauri/src/update.rs).
 - **API keys**: one per AI, stored in the Windows Credential Manager. Never in a file, never in the logs, never shown in full (only the last 4 characters). The interface never receives the key: every API call is made by Plume's Rust core. You can delete a key in the settings.
 - **Settings**: a JSON file in `%APPDATA%\io.github.joaonino91.plume\`, without any key.
 - **Keyboard**: to catch Ctrl + C + C in every app, Plume uses a Windows low-level keyboard hook (`SetWindowsHookExW` with `WH_KEYBOARD_LL`). With this kind of hook, Windows passes every key press to Plume. Plume only compares the key code with Ctrl and C: every other key is ignored and passed on at once. When Ctrl or C moves, Plume also checks whether Shift, Alt or Win are held, to leave shortcuts like Ctrl + Shift + C alone. Plume never blocks a key, and never records, stores or sends one. The code is in [`src-tauri/src/hotkey/`](src-tauri/src/hotkey/).

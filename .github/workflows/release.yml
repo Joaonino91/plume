@@ -39,10 +39,13 @@ jobs:
         with:
           tauriScript: npm run tauri
           args: --bundles nsis
+          # Nom fixe, sans numéro de version : .../releases/latest/download/Plume_x64-setup.exe
+          # mène toujours à la dernière version publiée (site et README).
+          releaseAssetNamePattern: 'Plume_x64[setup][ext]'
           tagName: ${{ github.ref_name }}
           releaseName: Plume ${{ github.ref_name }}
           releaseDraft: true
           releaseBody: |
-            **Français.** Télécharge `Plume_…_x64-setup.exe` ci-dessous, puis lance-le. Windows peut afficher un écran bleu (SmartScreen) parce que Plume n'est pas signé : clique sur « Informations complémentaires », puis sur « Exécuter quand même ». Le README explique pourquoi et comment vérifier le fichier.
+            **Français.** Télécharge `Plume_x64-setup.exe` ci-dessous, puis lance-le. Windows peut afficher un écran bleu (SmartScreen) parce que Plume n'est pas signé : clique sur « Informations complémentaires », puis sur « Exécuter quand même ». Le README explique pourquoi et comment vérifier le fichier.
 
-            **English.** Download `Plume_…_x64-setup.exe` below and run it. Windows may show a blue SmartScreen screen because Plume isn't signed: click "More info", then "Run anyway". The README explains why and how to check the file.
+            **English.** Download `Plume_x64-setup.exe` below and run it. Windows may show a blue SmartScreen screen because Plume isn't signed: click "More info", then "Run anyway". The README explains why and how to check the file.

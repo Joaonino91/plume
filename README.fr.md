@@ -38,11 +38,12 @@
 - Le résultat s'affiche au fil de l'écriture. Tu peux le modifier, le copier, le recoller avec **Remplacer** ou recommencer avec **Relancer** (Ctrl + Entrée).
 - Thème clair, sombre ou celui du système, six couleurs d'accent et quelques fonds en dégradé doux.
 - Interface en français, anglais, espagnol, allemand et italien.
+- Plume te prévient quand une nouvelle version sort (tu peux couper ça dans les réglages).
 - Léger : l'installateur pèse environ 2,5 Mo. Plume utilise WebView2, déjà présent dans Windows.
 
 ## Installer
 
-1. Télécharge `Plume_x.y.z_x64-setup.exe` dans la [dernière version](https://github.com/Joaonino91/plume/releases/latest).
+1. Télécharge `Plume_x64-setup.exe` dans la [dernière version](https://github.com/Joaonino91/plume/releases/latest).
 2. Lance-le. Plume s'installe pour ton compte Windows seulement, sans droits d'administrateur.
 3. Windows peut afficher un écran bleu « Windows a protégé votre ordinateur » (SmartScreen), parce que Plume n'est pas signé. Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**. Pour vérifier le fichier avant, lis [Antivirus et SmartScreen](#antivirus-et-smartscreen).
 
@@ -84,7 +85,8 @@ Plume n'a pas de serveur. Ton texte part directement de ton PC vers l'IA de ton 
   <img src=".github/readme/accueil-fr.png" alt="L'écran d'accueil de Plume, qui explique ce qu'il fait avec tes données" width="400">
 </p>
 
-- **Réseau** : Plume se connecte seulement à l'API de l'IA de ton choix, à une adresse fixe de la liste [`src-tauri/src/providers.rs`](src-tauri/src/providers.rs). Aucune télémétrie, aucune statistique, aucune recherche de mise à jour.
+- **Réseau** : Plume se connecte à l'API de l'IA de ton choix, à une adresse fixe de la liste [`src-tauri/src/providers.rs`](src-tauri/src/providers.rs), et à GitHub pour savoir s'il existe une nouvelle version (point suivant). Aucune télémétrie, aucune statistique.
+- **Mises à jour** : une minute après le démarrage, puis une fois par jour au plus, Plume demande à GitHub le numéro de la dernière version publiée, à une adresse fixe (`api.github.com/repos/Joaonino91/plume/releases/latest`). Rien d'autre n'est envoyé : ni ton texte, ni ta clé, ni tes réglages, ni le numéro de ta version. Comme pour n'importe quelle page web, GitHub voit ton adresse IP. S'il y a une nouvelle version, Plume le signale dans la popup et dans le menu de son icône. Il n'installe rien tout seul : « Télécharger » ouvre la page de la nouvelle version. Pour arrêter, décoche « Me prévenir quand une nouvelle version de Plume sort » dans les réglages. Le code est dans [`src-tauri/src/update.rs`](src-tauri/src/update.rs).
 - **Clés API** : une par IA, rangée dans le Gestionnaire d'identification de Windows. Jamais dans un fichier, jamais dans les journaux, jamais affichée en entier (seulement les 4 derniers caractères). L'interface ne reçoit jamais la clé : tous les appels à l'API partent du cœur Rust de Plume. Tu peux supprimer une clé dans les réglages.
 - **Réglages** : un fichier JSON dans `%APPDATA%\io.github.joaonino91.plume\`, sans aucune clé.
 - **Clavier** : pour repérer Ctrl + C + C dans toutes les apps, Plume utilise un hook clavier bas niveau de Windows (`SetWindowsHookExW` avec `WH_KEYBOARD_LL`). Avec ce type de hook, Windows fait passer chaque touche par Plume. Plume compare seulement le code de la touche avec Ctrl et C : toutes les autres touches sont ignorées et transmises aussitôt. Quand Ctrl ou C bouge, Plume regarde aussi si Shift, Alt ou Win sont enfoncés, pour laisser tranquilles les raccourcis comme Ctrl + Shift + C. Plume ne bloque jamais une touche et n'en enregistre, garde ni envoie aucune. Le code est dans [`src-tauri/src/hotkey/`](src-tauri/src/hotkey/).

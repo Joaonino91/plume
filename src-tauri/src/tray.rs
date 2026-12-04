@@ -1,5 +1,6 @@
 //! Icône de Plume dans la zone de notification.
-//! Clic gauche : ouvrir Plume. Clic droit : Ouvrir, Mettre la détection en pause, Réglages, Quitter.
+//! Clic gauche : ouvrir Plume. Clic droit : Ouvrir, Mettre la détection en pause, Réglages, Quitter,
+//! et « Télécharger Plume x.y.z » en haut quand une nouvelle version est publiée.
 
 use tauri::{
     image::Image,
@@ -74,6 +75,14 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let settings = MenuItem::with_id(app, "settings", i18n::t(&lang, "tray.settings"), true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", i18n::t(&lang, "tray.quit"), true, None::<&str>)?;
+    // Nouvelle version sur GitHub : « Télécharger Plume 1.2.0 », en haut du menu.
+    let update = app.try_state::<AppState>().and_then(|state| state.update());
+    if let Some(version) = update {
+        let label = i18n::t(&lang, "tray.update").replace("{version}", &version);
+        let download = MenuItem::with_id(app, "update", label, true, None::<&str>)?;
+        let update_separator = PredefinedMenuItem::separator(app)?;
+        return Menu::with_items(app, &[&download, &update_separator, &open, &pause, &settings, &separator, &quit]);
+    }
     Menu::with_items(app, &[&open, &pause, &settings, &separator, &quit])
 }
 
@@ -87,6 +96,9 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             "open" => window::show(app, View::Popup),
             "pause" => toggle_pause(app),
             "settings" => window::show(app, View::Settings),
+            "update" => {
+                let _ = crate::update::open_page(app);
+            }
             "quit" => app.exit(0),
             _ => {}
         })

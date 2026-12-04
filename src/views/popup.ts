@@ -140,8 +140,9 @@ export function renderPopup(app: App): HTMLElement {
   );
   const actions = h('div', { class: 'actions' }, runButton, spacer(), copyButton, replaceButton);
 
-  // Barre d'état
-  const status = h('footer', { class: 'status', id: 'popup-status' }, h('i', { class: 'dot' }), h('span'));
+  // Barre d'état, avec à droite un lien discret quand une nouvelle version de Plume est publiée.
+  const updateLink = h('button', { type: 'button', class: 'update-link', id: 'popup-update', hidden: true, onclick: () => void api.openUpdatePage() });
+  const status = h('footer', { class: 'status', id: 'popup-status' }, h('i', { class: 'dot' }), h('span'), updateLink);
 
   function renderOptions() {
     if (popup.tab === 'translate') {
@@ -233,6 +234,7 @@ function refresh(app: App, root: ParentNode = document): void {
   renderResult(app, root);
   updateRunButton(root);
   updateActions(root);
+  updatePopupUpdate(app, root);
   if (popup.error) setStatus(popup.error, true, root);
   else if (popup.waiting && popup.text.length > app.snap.settings.autoRunLimit) {
     setStatus(t('info.longText', { n: popup.text.length }), true, root);
@@ -323,8 +325,17 @@ function setStatus(message: string, warning: boolean, root: ParentNode = documen
   const status = root.querySelector('#popup-status');
   if (!status) return;
   status.querySelector('.dot')?.classList.toggle('paused', warning);
-  const text = status.querySelector('span');
+  const text = status.querySelector(':scope > span');
   if (text) text.textContent = message;
+}
+
+/** Affiche ou cache « Plume 1.2.0 est disponible » dans la barre d'état. Un clic ouvre la page de téléchargement. */
+export function updatePopupUpdate(app: App, root: ParentNode = document): void {
+  const link = root.querySelector<HTMLButtonElement>('#popup-update');
+  if (!link) return;
+  const version = app.snap.update;
+  link.hidden = !version;
+  link.textContent = version ? t('popup.update', { version }) : '';
 }
 
 /**
