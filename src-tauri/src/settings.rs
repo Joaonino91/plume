@@ -1,5 +1,5 @@
 //! Réglages de Plume, enregistrés en JSON dans le dossier de config de l'utilisateur
-//! (le dossier standard de Tauri : `%APPDATA%\io.github.joanino91.plume\settings.json` sous Windows).
+//! (le dossier standard de Tauri : `%APPDATA%\io.github.joaonino91.plume\settings.json` sous Windows).
 //! Les clés API n'y sont jamais : elles restent dans le coffre-fort du système (voir secrets.rs).
 
 use std::{collections::BTreeMap, fs, io, path::PathBuf};

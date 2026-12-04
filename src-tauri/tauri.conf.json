@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Plume",
-  "version": "1.0.0",
-  "identifier": "io.github.joanino91.plume",
+  "version": "1.0.1",
+  "identifier": "io.github.joaonino91.plume",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",

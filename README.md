@@ -86,7 +86,7 @@ Plume has no server. Your text goes straight from your PC to the AI you chose, a
 
 - **Network**: Plume only connects to the API of the AI you chose, at a fixed address listed in [`src-tauri/src/providers.rs`](src-tauri/src/providers.rs). No telemetry, no analytics, no update checks.
 - **API keys**: one per AI, stored in the Windows Credential Manager. Never in a file, never in the logs, never shown in full (only the last 4 characters). The interface never receives the key: every API call is made by Plume's Rust core. You can delete a key in the settings.
-- **Settings**: a JSON file in `%APPDATA%\io.github.joanino91.plume\`, without any key.
+- **Settings**: a JSON file in `%APPDATA%\io.github.joaonino91.plume\`, without any key.
 - **Keyboard**: to catch Ctrl + C + C in every app, Plume uses a Windows low-level keyboard hook (`SetWindowsHookExW` with `WH_KEYBOARD_LL`). With this kind of hook, Windows passes every key press to Plume. Plume only compares the key code with Ctrl and C: every other key is ignored and passed on at once. When Ctrl or C moves, Plume also checks whether Shift, Alt or Win are held, to leave shortcuts like Ctrl + Shift + C alone. Plume never blocks a key, and never records, stores or sends one. The code is in [`src-tauri/src/hotkey/`](src-tauri/src/hotkey/).
 - **Clipboard**: Plume reads it only after Ctrl + C + C or the backup shortcut. It writes to it when you click Copy or Replace. With "Restore the previous clipboard after Replace" on, the temporary result stays out of the clipboard history (Win + V) and the cloud clipboard.
 - **Replace**: Plume puts the result on the clipboard, brings back the window the text came from and sends Ctrl + V. The keys Plume sends itself are marked, so they never trigger Plume.
