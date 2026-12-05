@@ -7,7 +7,7 @@
 
 <p align="center">
   <b>Translate and fix any text, in any app, with the AI you choose.</b><br>
-  Free and open source, for Windows 10 and 11.
+  Free and open source, for Windows 10 and 11, and for Android.
 </p>
 
 <p align="center">
@@ -31,6 +31,8 @@
 3. Plume opens next to your mouse with the translation or a corrected version.
 4. Click **Replace** to paste the result in place of the original text, or **Copy** it.
 
+On Android, select some text and tap **Translate with Plume** or **Fix with Plume** in the menu that appears ([more](#on-android)).
+
 ## Features
 
 - **Translate**: Auto (into your Windows language, or into English if the text is already in it), or into French, English, Spanish, Portuguese, Italian, German, Dutch, Indonesian, Malay, Simplified Chinese, Japanese, Korean or Arabic.
@@ -39,6 +41,7 @@
 - **Your writing rules**, added to every request. By default: no em dash, keep my natural style.
 - The result appears as it's written. You can edit it, copy it, paste it back with **Replace** or start again with **Retry** (Ctrl + Enter).
 - Light, dark or system theme, six accent colors and a few soft gradient backgrounds.
+- **On Android** too: Plume shows up in the text selection menu and in Share, and opens in a card over your app.
 - Interface in English, French, Spanish, German and Italian.
 - Plume lets you know when a new version is out (you can turn this off in the settings).
 - Small: the installer weighs about 2.5 MB. Plume uses WebView2, already part of Windows.
@@ -52,6 +55,8 @@ Want to see it first? [Try Plume online](https://plumetext.com/#try), right in y
 3. Windows may show a blue "Windows protected your PC" screen (SmartScreen), because Plume isn't code-signed. Click **More info**, then **Run anyway**. See [Antivirus and SmartScreen](#antivirus-and-smartscreen) to check the file first.
 
 On Windows 10, the installer downloads WebView2 if it's missing.
+
+On Android, see [below](#on-android).
 
 ## First launch
 
@@ -81,9 +86,36 @@ The API is billed by usage, separately from subscriptions like ChatGPT Plus or C
 - **Long texts**: past 5,000 characters (adjustable), Plume doesn't send anything on its own. Click **Start** when you're ready. No document gets sent, and billed, by mistake.
 - **Pause** Ctrl + C + C from the icon's menu.
 
+## On Android
+
+For phones running Android 7 or later, with a 64-bit ARM processor (almost every phone sold since 2017). See it in action on [plumetext.com](https://plumetext.com/android.html).
+
+**Install**
+
+1. On your phone, download `Plume_android.apk` from the [latest release](https://github.com/Joaonino91/plume/releases/latest).
+2. Open it. The first time, Android asks you to allow your browser or Files app to install unknown apps: allow it, then tap **Install**.
+3. Plume isn't on Google Play, so Play Protect may check it before installing.
+
+New versions install over the old one: your settings and keys stay. Plume doesn't check for new versions on Android yet: watch this repository's releases.
+
+**Everyday use**
+
+- Select some text in any app, then tap **Translate with Plume** or **Fix with Plume** in the menu that appears. Some apps put them behind ⋮.
+- Plume opens in a card at the bottom of the screen, over your app, and starts right away, as on Windows. You can switch between Translate and Rewrite, and pick a language or a mode.
+- **Replace** puts the result in place of your text when you selected it in a field you can edit, like a message you're writing. Elsewhere, on a web page for example, use **Copy** or **Share**.
+- The arrows at the top of the card open Plume full screen. Tap outside the card to close it.
+- You can also send a text to Plume from any app's **Share** menu.
+
+**What's different from Windows**
+
+- Plume only asks for the Internet permission. It never reads the keyboard or the clipboard: your text comes from the selection menu or from Share. It writes to the clipboard only when you tap Copy.
+- **Replace** hands the result back to the app through Android's selection menu: no simulated keys, no clipboard.
+- Your API keys are encrypted with a key kept in the Android Keystore, in Plume's private storage. Android backup is turned off for Plume.
+- The APK is built by GitHub Actions ([`android.yml`](.github/workflows/android.yml)) and signed with Plume's own key. Its SHA-256 certificate fingerprint is `C6:0A:4E:BE:3E:48:4D:BF:2F:13:CF:97:D3:4A:C0:D4:1E:9F:21:12:D3:E4:79:0A:6F:A8:A3:F9:D5:15:16:D2`.
+
 ## Your data
 
-Plume has no server. Your text goes straight from your PC to the AI you chose, and only when you start a translation or a rewrite. That provider's privacy policy applies to it.
+Plume has no server. Your text goes straight from your PC or phone to the AI you chose, and only when you start a translation or a rewrite. That provider's privacy policy applies to it.
 
 This is about the app. The online trial on plumetext.com is different: your text goes through the site's server, which passes it to Mistral AI and doesn't keep it. [Details](https://plumetext.com/legal.html#trial)
 
@@ -103,7 +135,7 @@ This is about the app. The online trial on plumetext.com is different: your text
 ## Limits
 
 - **Apps running as administrator**: Windows doesn't let a normal app send keys to an app running as administrator. Plume can't paste there: it copies the result and tells you to press Ctrl + V. Ctrl + C + C may not work in those apps either. Copy your text, open Plume from its icon and paste it in.
-- **Windows only** for now.
+- **Windows and Android** for now.
 
 ## Antivirus and SmartScreen
 
@@ -136,6 +168,8 @@ npm run tauri build -- --bundles nsis
 
 It lands in `src-tauri/target/release/bundle/nsis/`.
 
+**Android**: the APK is built on GitHub by [`android.yml`](.github/workflows/android.yml) (Java 21, Android SDK and NDK, Rust target `aarch64-linux-android`). Its steps show how to build it yourself, with your own signing key.
+
 **Demo mode**: `npm run dev`, then open <http://localhost:1420> in a browser. The interface runs on its own, with sample texts, without any key or AI call. Parameters let you pick what to show, for example `?view=settings&lang=de&theme=dark` (`view`: popup, settings, onboarding; `tab`: translate, rewrite; `theme`: light, dark, system).
 
 **Tests**:
@@ -164,13 +198,16 @@ src-tauri/           Rust core (Tauri 2)
   src/prompts.rs     instructions sent to the AI
   src/secrets.rs     API keys in the Windows vault
   src/update.rs      new version check on GitHub
+  src/android.rs     Android: text received, Replace, Share
+  gen/android/       Android project (selection menu, card)
 ```
 
 ## Add an interface language
 
 1. Copy `src/i18n/fr.json` (the reference) or `src/i18n/en.json` to `src/i18n/<code>.json`, for example `pt.json`, and translate the values. Keep the keys and the `{placeholders}` as they are.
 2. Add a line to `src/i18n/languages.json`, for example `{ "code": "pt", "name": "Português" }`.
-3. Run `npm test`: it checks that your file has exactly the same keys.
+3. For the Android selection menu, copy `src-tauri/gen/android/app/src/main/res/values-fr/menu.xml` to `values-<code>/menu.xml`, with the same texts as `menu.translate` and `menu.fix` in your file.
+4. Run `npm test`: it checks that your file has exactly the same keys, and the Android menu texts.
 
 Tone: direct and informal (like "tu" in French), short sentences, no em dash. Key names follow local usage (Strg + C + C in German). Don't translate "Plume" or "Joaonino91". More in [CONTRIBUTING.md](CONTRIBUTING.md).
 

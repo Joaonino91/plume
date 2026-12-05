@@ -7,7 +7,7 @@
 
 <p align="center">
   <b>Traduis et corrige n'importe quel texte, dans n'importe quelle app, avec l'IA de ton choix.</b><br>
-  Gratuit et open source, pour Windows 10 et 11.
+  Gratuit et open source, pour Windows 10 et 11, et pour Android.
 </p>
 
 <p align="center">
@@ -31,6 +31,8 @@
 3. Plume s'ouvre à côté de ta souris avec la traduction ou une version corrigée.
 4. Clique sur **Remplacer** pour recoller le résultat à la place du texte d'origine, ou **Copie-le**.
 
+Sur Android, sélectionne un texte et touche **Traduire avec Plume** ou **Corriger avec Plume** dans le menu qui s'affiche ([en savoir plus](#sur-android)).
+
 ## Ce que fait Plume
 
 - **Traduire** : Auto (vers la langue de ton Windows, ou vers l'anglais si le texte y est déjà), ou vers le français, l'anglais, l'espagnol, le portugais, l'italien, l'allemand, le néerlandais, l'indonésien, le malais, le chinois simplifié, le japonais, le coréen ou l'arabe.
@@ -39,6 +41,7 @@
 - **Tes règles d'écriture**, ajoutées à chaque demande. Par défaut : pas de tiret cadratin, garde mon style naturel.
 - Le résultat s'affiche au fil de l'écriture. Tu peux le modifier, le copier, le recoller avec **Remplacer** ou recommencer avec **Relancer** (Ctrl + Entrée).
 - Thème clair, sombre ou celui du système, six couleurs d'accent et quelques fonds en dégradé doux.
+- **Sur Android** aussi : Plume apparaît dans le menu de sélection de texte et dans Partager, et s'ouvre dans une carte par-dessus ton app.
 - Interface en français, anglais, espagnol, allemand et italien.
 - Plume te prévient quand une nouvelle version sort (tu peux couper ça dans les réglages).
 - Léger : l'installateur pèse environ 2,5 Mo. Plume utilise WebView2, déjà présent dans Windows.
@@ -52,6 +55,8 @@ Envie de voir avant d'installer ? [Essaie Plume en ligne](https://plumetext.com/
 3. Windows peut afficher un écran bleu « Windows a protégé votre ordinateur » (SmartScreen), parce que Plume n'est pas signé. Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**. Pour vérifier le fichier avant, lis [Antivirus et SmartScreen](#antivirus-et-smartscreen).
 
 Sur Windows 10, l'installateur télécharge WebView2 s'il manque.
+
+Sur Android, lis [plus bas](#sur-android).
 
 ## Premier lancement
 
@@ -81,9 +86,36 @@ L'API se paie à l'usage, à part des abonnements comme ChatGPT Plus ou Claude P
 - **Textes longs** : au-delà de 5 000 caractères (réglable), Plume n'envoie rien tout seul. Clique sur **Lancer** quand tu es prêt. Aucun document n'est envoyé (ni payé) par erreur.
 - **Mets en pause** Ctrl + C + C depuis le menu de l'icône.
 
+## Sur Android
+
+Pour les téléphones sous Android 7 ou plus récent, avec un processeur ARM 64 bits (presque tous les téléphones vendus depuis 2017). Le voir en action sur [plumetext.com](https://plumetext.com/fr/android.html).
+
+**Installer**
+
+1. Sur ton téléphone, télécharge `Plume_android.apk` dans la [dernière version](https://github.com/Joaonino91/plume/releases/latest).
+2. Ouvre-le. La première fois, Android te demande d'autoriser ton navigateur ou l'app Fichiers à installer des apps inconnues : autorise-le, puis touche **Installer**.
+3. Plume n'est pas sur Google Play : Play Protect peut le vérifier avant de l'installer.
+
+Les nouvelles versions s'installent par-dessus l'ancienne : tes réglages et tes clés restent. Sur Android, Plume ne cherche pas encore les nouvelles versions : suis les versions publiées de ce dépôt.
+
+**Au quotidien**
+
+- Sélectionne un texte dans n'importe quelle app, puis touche **Traduire avec Plume** ou **Corriger avec Plume** dans le menu qui s'affiche. Certaines apps les rangent derrière ⋮.
+- Plume s'ouvre dans une carte en bas de l'écran, par-dessus ton app, et se lance tout de suite, comme sur Windows. Tu peux passer de Traduire à Réécrire, et choisir une langue ou un mode.
+- **Remplacer** met le résultat à la place de ton texte quand tu l'as sélectionné dans un champ modifiable, comme un message en cours d'écriture. Ailleurs, sur une page web par exemple, utilise **Copier** ou **Partager**.
+- Les flèches en haut de la carte ouvrent Plume en plein écran. Touche en dehors de la carte pour la fermer.
+- Tu peux aussi envoyer un texte à Plume depuis le menu **Partager** de n'importe quelle app.
+
+**Ce qui change par rapport à Windows**
+
+- Plume demande seulement l'accès à Internet. Il ne lit jamais le clavier ni le presse-papiers : ton texte vient du menu de sélection ou de Partager. Il écrit dans le presse-papiers seulement quand tu touches Copier.
+- **Remplacer** rend le résultat à l'app par le menu de sélection d'Android : pas de touches simulées, pas de presse-papiers.
+- Tes clés API sont chiffrées avec une clé gardée dans le Keystore d'Android, dans l'espace privé de Plume. La sauvegarde d'Android est coupée pour Plume.
+- L'APK est compilé par GitHub Actions ([`android.yml`](.github/workflows/android.yml)) et signé avec la clé de Plume. L'empreinte SHA-256 de son certificat est `C6:0A:4E:BE:3E:48:4D:BF:2F:13:CF:97:D3:4A:C0:D4:1E:9F:21:12:D3:E4:79:0A:6F:A8:A3:F9:D5:15:16:D2`.
+
 ## Tes données
 
-Plume n'a pas de serveur. Ton texte part directement de ton PC vers l'IA de ton choix, et seulement quand tu lances une traduction ou une réécriture. C'est la politique de confidentialité de ce fournisseur qui s'y applique.
+Plume n'a pas de serveur. Ton texte part directement de ton PC ou de ton téléphone vers l'IA de ton choix, et seulement quand tu lances une traduction ou une réécriture. C'est la politique de confidentialité de ce fournisseur qui s'y applique.
 
 Ça concerne l'app. L'essai en ligne de plumetext.com marche autrement : ton texte passe par le serveur du site, qui le transmet à Mistral AI et ne le garde pas. [En savoir plus](https://plumetext.com/fr/mentions-legales.html#essai)
 
@@ -103,7 +135,7 @@ Plume n'a pas de serveur. Ton texte part directement de ton PC vers l'IA de ton 
 ## Limites
 
 - **Apps lancées en administrateur** : Windows empêche une app normale d'envoyer des touches à une app lancée en administrateur. Plume ne peut pas y recoller : il copie le résultat et te dit de faire Ctrl + V. Ctrl + C + C peut aussi ne pas marcher dans ces apps. Copie ton texte, ouvre Plume depuis son icône et colle-le.
-- **Windows seulement** pour l'instant.
+- **Windows et Android** pour l'instant.
 
 ## Antivirus et SmartScreen
 
@@ -136,6 +168,8 @@ npm run tauri build -- --bundles nsis
 
 Il arrive dans `src-tauri/target/release/bundle/nsis/`.
 
+**Android** : l'APK est compilé sur GitHub par [`android.yml`](.github/workflows/android.yml) (Java 21, SDK et NDK d'Android, cible Rust `aarch64-linux-android`). Ses étapes montrent comment le compiler toi-même, avec ta propre clé de signature.
+
 **Mode démo** : `npm run dev`, puis ouvre <http://localhost:1420> dans un navigateur. L'interface tourne toute seule, avec des textes d'exemple, sans clé ni appel à une IA. Des paramètres choisissent ce qui s'affiche, par exemple `?view=settings&lang=de&theme=dark` (`view` : popup, settings, onboarding ; `tab` : translate, rewrite ; `theme` : light, dark, system).
 
 **Tests** :
@@ -164,13 +198,16 @@ src-tauri/           cœur Rust (Tauri 2)
   src/prompts.rs     consignes envoyées à l'IA
   src/secrets.rs     clés API dans le coffre-fort de Windows
   src/update.rs      recherche d'une nouvelle version sur GitHub
+  src/android.rs     Android : texte reçu, Remplacer, Partager
+  gen/android/       projet Android (menu de sélection, carte)
 ```
 
 ## Ajouter une langue à l'interface
 
 1. Copie `src/i18n/fr.json` (la référence) ou `src/i18n/en.json` en `src/i18n/<code>.json`, par exemple `pt.json`, et traduis les valeurs. Garde les clés et les `{variables}` telles quelles.
 2. Ajoute une ligne dans `src/i18n/languages.json`, par exemple `{ "code": "pt", "name": "Português" }`.
-3. Lance `npm test` : il vérifie que ton fichier a exactement les mêmes clés.
+3. Pour le menu de sélection d'Android, copie `src-tauri/gen/android/app/src/main/res/values-fr/menu.xml` en `values-<code>/menu.xml`, avec les mêmes textes que `menu.translate` et `menu.fix` de ton fichier.
+4. Lance `npm test` : il vérifie que ton fichier a exactement les mêmes clés, et les textes du menu d'Android.
 
 Ton : direct et informel (tutoiement), phrases courtes, pas de tiret cadratin. Les noms de touches suivent l'usage local (Strg + C + C en allemand). Ne traduis pas « Plume » ni « Joaonino91 ». Plus de détails dans [CONTRIBUTING.md](CONTRIBUTING.md).
 
