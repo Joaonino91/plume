@@ -8,14 +8,19 @@ use tauri::{AppHandle, Manager};
 
 use crate::{state::AppState, window};
 
+// La partie propre au système : hook clavier sur Windows, écoute du clavier sur Mac.
+#[cfg(target_os = "macos")]
+use crate::hotkey::macos as sys;
+#[cfg(windows)]
+use crate::hotkey::windows as sys;
+
 /// Temps laissé à l'app pour remplir le presse-papiers (180 ms suffisent dans les apps testées).
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 const CLIPBOARD_SETTLE: Duration = Duration::from_millis(180);
 
-/// Ctrl + C + C reconnu par le hook clavier.
-#[cfg(windows)]
-pub fn on_double_copy(app: &AppHandle, trigger: crate::hotkey::windows::Trigger) {
-    use crate::hotkey::windows as sys;
+/// Ctrl + C + C (⌘ + C + C sur Mac) reconnu par le hook clavier.
+#[cfg(any(windows, target_os = "macos"))]
+pub fn on_double_copy(app: &AppHandle, trigger: sys::Trigger) {
     // Ctrl + C + C à l'intérieur de Plume ne déclenche rien.
     if sys::is_own_window(trigger.foreground) {
         return;
@@ -29,9 +34,8 @@ pub fn on_double_copy(app: &AppHandle, trigger: crate::hotkey::windows::Trigger)
 }
 
 /// Raccourci de secours (Alt + Shift + T par défaut) : copie la sélection à la place de l'utilisateur.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 pub fn on_fallback_shortcut(app: &AppHandle) {
-    use crate::hotkey::windows as sys;
     let foreground = sys::foreground_window();
     if sys::is_own_window(foreground) {
         window::show(app, window::View::Popup);
@@ -47,12 +51,12 @@ pub fn on_fallback_shortcut(app: &AppHandle) {
     open_popup(app, foreground, text);
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn on_fallback_shortcut(app: &AppHandle) {
     window::show(app, window::View::Popup);
 }
 
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 fn open_popup(app: &AppHandle, source: isize, text: Option<String>) {
     if let Some(state) = app.try_state::<AppState>() {
         state.set_source_window(Some(source));

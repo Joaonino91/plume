@@ -111,6 +111,7 @@ pub fn create(app: &AppHandle, rounded: bool) -> tauri::Result<WebviewWindow> {
 }
 
 /// Place la fenêtre près du curseur, sur l'écran du curseur, en tenant compte de sa mise à l'échelle.
+#[cfg(not(target_os = "macos"))]
 fn place_near_cursor(app: &AppHandle, window: &WebviewWindow) {
     let Ok(cursor) = app.cursor_position() else {
         return;
@@ -149,7 +150,59 @@ fn place_near_cursor(app: &AppHandle, window: &WebviewWindow) {
     }
 }
 
-/// Un rectangle à l'écran, en pixels physiques.
+/// Sur Mac, tout se calcule en points (pixels logiques), comme macOS : Tauri donne la position
+/// de la souris multipliée par l'échelle de l'écran principal, et celle de chaque écran multipliée
+/// par sa propre échelle. Avec deux écrans d'échelles différentes, mélanger ces chiffres placerait
+/// la popup au mauvais endroit : on repasse donc chacun en points avec sa propre échelle.
+#[cfg(target_os = "macos")]
+fn place_near_cursor(app: &AppHandle, window: &WebviewWindow) {
+    use tauri::{LogicalPosition, LogicalSize, Monitor};
+
+    let Ok(cursor) = app.cursor_position() else {
+        return;
+    };
+    let primary_scale = app.primary_monitor().ok().flatten().map_or(1.0, |m| m.scale_factor());
+    let (x, y) = (cursor.x / primary_scale, cursor.y / primary_scale);
+    let in_points = |monitor: &Monitor| {
+        let scale = monitor.scale_factor();
+        let (position, size) = (monitor.position(), monitor.size());
+        let work = monitor.work_area();
+        let screen = Area {
+            x: f64::from(position.x) / scale,
+            y: f64::from(position.y) / scale,
+            width: f64::from(size.width) / scale,
+            height: f64::from(size.height) / scale,
+        };
+        let work = Area {
+            x: f64::from(work.position.x) / scale,
+            y: f64::from(work.position.y) / scale,
+            width: f64::from(work.size.width) / scale,
+            height: f64::from(work.size.height) / scale,
+        };
+        (screen, work)
+    };
+    let screens: Vec<(Area, Area)> = app.available_monitors().unwrap_or_default().iter().map(in_points).collect();
+    let Some(&(_, work)) = screens
+        .iter()
+        .find(|(screen, _)| x >= screen.x && x < screen.x + screen.width && y >= screen.y && y < screen.y + screen.height)
+        .or_else(|| screens.first())
+    else {
+        return;
+    };
+    let Ok(size) = window.outer_size() else {
+        return;
+    };
+    let scale = window.scale_factor().unwrap_or(primary_scale);
+    let wanted = (f64::from(size.width) / scale, f64::from(size.height) / scale);
+    let placed = place_near(x, y, wanted, work, 1.0);
+    let _ = window.set_position(LogicalPosition::new(placed.x, placed.y));
+    if placed.width < wanted.0 || placed.height < wanted.1 {
+        // Écran trop petit : on réduit la fenêtre pour qu'elle reste entièrement visible.
+        let _ = window.set_size(LogicalSize::new(placed.width, placed.height));
+    }
+}
+
+/// Un rectangle à l'écran, en pixels physiques (en points sur Mac).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Area {
     pub x: f64,

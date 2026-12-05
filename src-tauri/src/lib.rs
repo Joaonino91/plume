@@ -61,6 +61,12 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
+            // Sur Mac, Plume vit dans la barre des menus, sans icône dans le Dock (voir aussi Info.plist).
+            #[cfg(target_os = "macos")]
+            {
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            }
+
             let handle = app.handle();
             let settings = settings::load(handle);
             hotkey::set_delay_ms(settings.double_copy_delay_ms);
@@ -89,6 +95,12 @@ pub fn run() {
             {
                 let app_for_hook = handle.clone();
                 hotkey::windows::start(move |trigger| capture::on_double_copy(&app_for_hook, trigger));
+            }
+            // ⌘ + C + C : écoute du clavier en lecture seule, dès que macOS l'autorise.
+            #[cfg(target_os = "macos")]
+            {
+                let app_for_hook = handle.clone();
+                hotkey::macos::start(move |trigger| capture::on_double_copy(&app_for_hook, trigger));
             }
             shortcut::register(handle, &fallback);
 
@@ -142,6 +154,8 @@ pub fn run() {
             commands::set_view,
             commands::run_ai,
             commands::cancel_ai,
+            commands::mac_permissions,
+            commands::allow_mac_permission,
         ])
         .run(tauri::generate_context!())
         .expect("Plume n'a pas pu démarrer");

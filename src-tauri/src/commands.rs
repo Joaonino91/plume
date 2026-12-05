@@ -222,6 +222,40 @@ pub fn replace_result(app: AppHandle, state: State<'_, AppState>, text: String) 
     paste_back::replace(&app, &state, text)
 }
 
+/// Les autorisations de macOS (toujours accordées ailleurs : Windows ne demande rien de tel).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MacPermissions {
+    /// « Surveillance de l'entrée », pour ⌘ + C + C.
+    input: bool,
+    /// « Accessibilité », pour Remplacer et le raccourci de secours.
+    accessibility: bool,
+}
+
+#[tauri::command]
+pub fn mac_permissions() -> MacPermissions {
+    #[cfg(target_os = "macos")]
+    let permissions = MacPermissions {
+        input: crate::hotkey::macos::input_monitoring_granted(),
+        accessibility: crate::hotkey::macos::accessibility_granted(),
+    };
+    #[cfg(not(target_os = "macos"))]
+    let permissions = MacPermissions { input: true, accessibility: true };
+    permissions
+}
+
+/// Bouton « Autoriser » : macOS ajoute Plume à la liste, puis Plume ouvre la bonne page de Réglages Système.
+/// `kind` : « input » ou « accessibility ».
+#[tauri::command]
+pub fn allow_mac_permission(kind: String) {
+    #[cfg(target_os = "macos")]
+    {
+        crate::hotkey::macos::ask_permission(&kind);
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = kind;
+}
+
 /// Redémarre Plume, par exemple pour appliquer un nouveau style de fenêtre. Plume rouvre ensuite ses réglages.
 /// Tauri libère d'abord le verrou « une seule instance », pour que la nouvelle instance ne soit pas refusée.
 #[tauri::command]

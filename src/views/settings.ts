@@ -19,6 +19,7 @@ import {
 import type { App } from '../lib/app';
 import { h, icon, iconButton, ICONS, spacer } from '../lib/dom';
 import { LANGUAGES, t } from '../lib/i18n';
+import { permissionsCard } from './permissions';
 
 export function renderSettings(app: App): HTMLElement {
   const bar = h(
@@ -33,6 +34,8 @@ export function renderSettings(app: App): HTMLElement {
     'div',
     { class: 'scroll', 'data-scroll': true },
     keySection(app),
+    // Sur Mac seulement : où en sont les autorisations (elles peuvent se perdre à une nouvelle version).
+    permissionsCard(),
     modelSection(app),
     rulesSection(app),
     optionsSection(app),

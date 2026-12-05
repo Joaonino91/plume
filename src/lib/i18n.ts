@@ -24,18 +24,29 @@ for (const { code } of LANGUAGES) {
 
 let current = REFERENCE;
 
+/** Plume tourne sur un Mac : les textes en `.mac` remplacent ceux de Windows (⌘ au lieu de Ctrl…). */
+export const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.userAgent);
+
 export function setLang(code: string): void {
   current = tables[code] ? code : FALLBACK;
   document.documentElement.lang = current;
 }
 
+function lookup(key: string): string {
+  if (IS_MAC) {
+    const mac = tables[current]?.[`${key}.mac`] ?? tables[REFERENCE]?.[`${key}.mac`];
+    if (mac) return mac;
+  }
+  return tables[current]?.[key] ?? tables[REFERENCE]?.[key] ?? key;
+}
+
 /**
  * Texte traduit pour une clé. `{shortcut}` est remplacé par le raccourci dans la langue courante
- * (Strg + C + C en allemand), les nombres sont formatés à la façon de la langue.
+ * (Strg + C + C en allemand, ⌘ + C + C sur Mac), les nombres sont formatés à la façon de la langue.
  */
 export function t(key: string, vars: Vars = {}): string {
-  const raw = tables[current]?.[key] ?? tables[REFERENCE]?.[key] ?? key;
-  const all: Vars = { shortcut: tables[current]?.['shortcut.trigger'] ?? 'Ctrl + C + C', ...vars };
+  const raw = lookup(key);
+  const all: Vars = { shortcut: lookup('shortcut.trigger'), ...vars };
   return raw.replace(/\{(\w+)\}/g, (match, name: string) => {
     if (!(name in all)) return match;
     const value = all[name];

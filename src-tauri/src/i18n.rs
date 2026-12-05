@@ -57,6 +57,14 @@ pub fn t(lang: &str, key: &str) -> String {
 
 fn lookup(lang: &str, key: &str) -> String {
     let tables = tables();
+    // Sur Mac, une clé en `.mac` remplace celle de Windows (⌘ + C + C au lieu de Ctrl + C + C).
+    #[cfg(target_os = "macos")]
+    {
+        let mac_key = format!("{key}.mac");
+        if let Some(text) = [lang, REFERENCE].iter().find_map(|code| tables.get(*code)?.get(&mac_key)) {
+            return text.clone();
+        }
+    }
     [lang, REFERENCE]
         .iter()
         .find_map(|code| tables.get(*code)?.get(key))

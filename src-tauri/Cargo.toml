@@ -42,6 +42,11 @@ windows-sys = { version = "0.59", features = [
     "Win32_Security",
 ] }
 
+# macOS : presse-papiers, app au premier plan et Accessibilité (Objective-C, déjà utilisé par Tauri).
+# L'écoute du clavier et les touches simulées passent directement par CoreGraphics.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+
 [profile.release]
 codegen-units = 1
 lto = true

@@ -9,6 +9,10 @@
 
 #[cfg(windows)]
 mod windows;
+// Sur Mac : pas d'historique de Windows ni d'apps en administrateur, mais l'autorisation
+// « Accessibilité », sans laquelle macOS ignore le ⌘ + V envoyé par Plume.
+#[cfg(target_os = "macos")]
+mod macos;
 
 use std::time::Duration;
 
@@ -122,12 +126,62 @@ fn platform_replace(app: &AppHandle, state: &AppState, text: String) -> Result<(
     Ok(())
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+fn platform_copy(text: &str) -> Result<(), ErrorCode> {
+    if macos::write_clipboard(text, false) {
+        Ok(())
+    } else {
+        Err(ErrorCode::Clipboard)
+    }
+}
+
+/// Comme sur Windows, avec l'app d'origine retenue par son pid. Les apps Mac attendent des « \n ».
+#[cfg(target_os = "macos")]
+fn platform_replace(app: &AppHandle, state: &AppState, text: String) -> Result<(), ErrorCode> {
+    use crate::hotkey::macos as keys;
+
+    let target = state
+        .source_window()
+        .filter(|&pid| keys::is_window(pid) && !keys::is_own_window(pid));
+    let Some(target) = target else {
+        platform_copy(&text)?;
+        return Err(ErrorCode::NoTarget);
+    };
+    // Sans l'autorisation « Accessibilité », macOS jetterait le ⌘ + V sans rien dire.
+    if !keys::accessibility_granted() {
+        platform_copy(&text)?;
+        return Err(ErrorCode::Accessibility);
+    }
+
+    let previous = if state.settings().restore_clipboard { keys::read_clipboard_text() } else { None };
+    if !macos::write_clipboard(&text, previous.is_some()) {
+        return Err(ErrorCode::Clipboard);
+    }
+    let written = keys::clipboard_sequence();
+    crate::window::hide(app);
+
+    std::thread::spawn(move || {
+        std::thread::sleep(BEFORE_FOCUS);
+        keys::bring_to_front(target);
+        std::thread::sleep(BEFORE_PASTE);
+        keys::wait_modifiers_released();
+        keys::send_ctrl_v();
+        if let Some(previous) = previous {
+            std::thread::sleep(BEFORE_RESTORE);
+            if keys::clipboard_sequence() == written {
+                macos::write_clipboard(&previous, true);
+            }
+        }
+    });
+    Ok(())
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn platform_copy(_text: &str) -> Result<(), ErrorCode> {
     Err(ErrorCode::Unknown)
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn platform_replace(_app: &AppHandle, _state: &AppState, _text: String) -> Result<(), ErrorCode> {
     Err(ErrorCode::Unknown)
 }

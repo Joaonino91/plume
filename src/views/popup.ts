@@ -5,7 +5,7 @@ import { api, currentProvider, errorMessage, REWRITE_MODES, TRANSLATE_TARGETS, t
 import type { App } from '../lib/app';
 import { diffWords } from '../lib/diff';
 import { h, icon, iconButton, ICONS, spacer } from '../lib/dom';
-import { t } from '../lib/i18n';
+import { IS_MAC, t } from '../lib/i18n';
 
 /** Pause après la dernière frappe avant de relancer Plume (comme un traducteur en direct). */
 const EDIT_DELAY_MS = 900;
@@ -220,9 +220,9 @@ export function renderPopup(app: App): HTMLElement {
 
   selectTab(popup.tab);
   const view = h('div', { class: 'view popup' }, bar, sourceZone, options, resultZone, actions, status);
-  // Ctrl + Entrée : relancer.
+  // Ctrl + Entrée (⌘ + Entrée sur Mac) : relancer.
   view.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && event.ctrlKey) {
+    if (event.key === 'Enter' && (event.ctrlKey || (IS_MAC && event.metaKey))) {
       event.preventDefault();
       run(app, 'force');
     }
