@@ -7,7 +7,7 @@
 
 <p align="center">
   <b>Translate and fix any text, in any app, with the AI you choose.</b><br>
-  Free and open source, for Windows 10 and 11, and for Android.
+  Free and open source, for Windows 10 and 11, for Mac (Apple silicon) and for Android.
 </p>
 
 <p align="center">
@@ -31,6 +31,8 @@
 3. Plume opens next to your mouse with the translation or a corrected version.
 4. Click **Replace** to paste the result in place of the original text, or **Copy** it.
 
+On a Mac, it's the same with **⌘ + C + C** ([more](#on-a-mac)).
+
 On Android, select some text and tap **Translate with Plume** or **Fix with Plume** in the menu that appears ([more](#on-android)).
 
 ## Features
@@ -41,6 +43,7 @@ On Android, select some text and tap **Translate with Plume** or **Fix with Plum
 - **Your writing rules**, added to every request. By default: no em dash, keep my natural style.
 - The result appears as it's written. You can edit it, copy it, paste it back with **Replace** or start again with **Retry** (Ctrl + Enter).
 - Light, dark or system theme, six accent colors and a few soft gradient backgrounds.
+- **On a Mac** too, with ⌘ + C + C and an icon in the menu bar.
 - **On Android** too: Plume shows up in the text selection menu and in Share, and opens in a card over your app.
 - Interface in English, French, Spanish, German and Italian.
 - Plume lets you know when a new version is out (you can turn this off in the settings).
@@ -56,7 +59,7 @@ Want to see it first? [Try Plume online](https://plumetext.com/#try), right in y
 
 On Windows 10, the installer downloads WebView2 if it's missing.
 
-On Android, see [below](#on-android).
+On a Mac or on Android, see below: [On a Mac](#on-a-mac), [On Android](#on-android).
 
 ## First launch
 
@@ -85,6 +88,40 @@ The API is billed by usage, separately from subscriptions like ChatGPT Plus or C
 - **Escape** or the cross hides Plume. It stays in the notification area, at the bottom right of the screen. To quit, right-click its icon.
 - **Long texts**: past 5,000 characters (adjustable), Plume doesn't send anything on its own. Click **Start** when you're ready. No document gets sent, and billed, by mistake.
 - **Pause** Ctrl + C + C from the icon's menu.
+
+## On a Mac
+
+For Macs with Apple silicon (M1 and later), running macOS 11 or later. There's no version for Intel Macs.
+
+**Install**
+
+Plume for Mac isn't notarized by Apple: notarization costs $99 a year and shows the developer's legal name. So macOS blocks Plume the first time you open it. The code is public: you can check what it does, or build it yourself.
+
+1. Download `Plume_mac.dmg` from the [latest release](https://github.com/Joaonino91/plume/releases/latest), open it and drag Plume to the Applications folder. Make sure you open it from Applications, not from the `.dmg`.
+2. macOS refuses to open it and says it couldn't verify it. Click **Done**.
+3. Open **System Settings > Privacy & Security** and scroll to the bottom. Click **Open Anyway** next to Plume (the button stays for about an hour), confirm, then enter your login password.
+4. Plume opens. Choose your AI and paste your key. If macOS asks whether Plume can use your Keychain, enter your password and choose **Always Allow**.
+5. Give the two permissions macOS requires, with Plume's **Allow** buttons:
+   - **Input Monitoring**, to recognize ⌘ + C + C. Plume ignores every key except ⌘ and C, and keeps none of them (details below).
+   - **Accessibility**, for Replace and the backup shortcut: Plume sends ⌘ + V (or ⌘ + C) to your app. Optional: without it, Replace copies the result and you paste it yourself.
+6. If macOS asks whether Plume can read the clipboard, choose **Always Allow**: Plume reads the text you just copied, only after ⌘ + C + C.
+
+If macOS says Plume "is damaged" and doesn't offer **Open Anyway**, run `xattr -dr com.apple.quarantine /Applications/Plume.app` in Terminal, then open Plume again.
+
+**New versions**: download the new `Plume_mac.dmg` and replace Plume in Applications. Your settings and keys stay. Since Plume isn't signed by Apple, macOS doesn't recognize the new version as the same app: repeat step 3. If ⌘ + C + C or Replace stop working, remove Plume from the Input Monitoring and Accessibility lists with the − button, then click **Allow** again in Plume. Plume doesn't check for new versions on a Mac yet: watch this repository's releases.
+
+**Everyday use**
+
+- Same as on Windows, with ⌘ instead of Ctrl: **⌘ + C + C**, and **⌘ + Enter** to Retry. Backup shortcut: **⌥ + ⇧ + T**.
+- Plume lives in the menu bar, at the top right of the screen, with no icon in the Dock. Its menu lets you pause ⌘ + C + C, open the settings or quit Plume.
+
+**What's different from Windows**
+
+- **Keyboard**: to catch ⌘ + C + C in every app, Plume uses a macOS listen-only keyboard tap (`CGEventTap`), hence the Input Monitoring permission. macOS passes every key press to this tap. Plume only compares the key code with ⌘ and C: every other key is ignored. When ⌘ or C moves, Plume also checks whether ⇧, ⌥ or ⌃ are held. Being listen-only, the tap can't block or change a key, and Plume never records, stores or sends one. The code is in [`src-tauri/src/hotkey/macos.rs`](src-tauri/src/hotkey/macos.rs).
+- **Replace**: Plume puts the result on the clipboard, brings back the app the text came from and sends ⌘ + V. The keys Plume sends itself are marked, so they never trigger Plume. With "Restore the previous clipboard after Replace" on, the temporary result is marked to stay out of the history of clipboard managers that follow the nspasteboard.org convention.
+- A few apps ignore simulated keys (virtual machines, remote desktop): Replace can't paste there, and the result stays copied.
+- **API keys** in the macOS Keychain. **Settings** in `~/Library/Application Support/io.github.joaonino91.plume/`, without any key.
+- The `.dmg` is built by GitHub Actions ([`mac.yml`](.github/workflows/mac.yml)), with a plain "ad hoc" signature and no Apple certificate.
 
 ## On Android
 
@@ -115,7 +152,7 @@ New versions install over the old one: your settings and keys stay. Plume doesn'
 
 ## Your data
 
-Plume has no server. Your text goes straight from your PC or phone to the AI you chose, and only when you start a translation or a rewrite. That provider's privacy policy applies to it.
+Plume has no server. Your text goes straight from your computer or phone to the AI you chose, and only when you start a translation or a rewrite. That provider's privacy policy applies to it.
 
 This is about the app. The online trial on plumetext.com is different: your text goes through the site's server, which passes it to Mistral AI and doesn't keep it. [Details](https://plumetext.com/legal.html#trial)
 
@@ -124,7 +161,7 @@ This is about the app. The online trial on plumetext.com is different: your text
 </p>
 
 - **Network**: Plume connects to the API of the AI you chose, at a fixed address listed in [`src-tauri/src/providers.rs`](src-tauri/src/providers.rs), and to GitHub to find out whether a new version is out (next point). No telemetry, no analytics.
-- **Updates**: one minute after startup, then at most once a day, Plume asks GitHub for the number of the latest published version, at a fixed address (`api.github.com/repos/Joaonino91/plume/releases/latest`). Nothing else is sent: not your text, not your key, not your settings, not your version number. As with any web page, GitHub sees your IP address. If there's a new version, Plume says so in the popup and in its icon's menu. It never installs anything on its own: "Download" opens the new version's page. To stop it, untick "Let me know when a new version of Plume is out" in the settings. The code is in [`src-tauri/src/update.rs`](src-tauri/src/update.rs).
+- **Updates**: one minute after startup, then at most once a day, Plume asks GitHub for the number of the latest published version, at a fixed address (`api.github.com/repos/Joaonino91/plume/releases/latest`). Nothing else is sent: not your text, not your key, not your settings, not your version number. As with any web page, GitHub sees your IP address. If there's a new version, Plume says so in the popup and in its icon's menu. It never installs anything on its own: "Download" opens the new version's page. To stop it, untick "Let me know when a new version of Plume is out" in the settings. The code is in [`src-tauri/src/update.rs`](src-tauri/src/update.rs). On a Mac, Plume doesn't do this yet: it never connects to GitHub.
 - **Language of your text**: in Translate, Plume recognizes it on your PC (alphabet, common words). When it can't, often for a single word, it first asks the same AI which language it is, then translates. The code is in [`src-tauri/src/language.rs`](src-tauri/src/language.rs).
 - **API keys**: one per AI, stored in the Windows Credential Manager. Never in a file, never in the logs, never shown in full (only the last 4 characters). The interface never receives the key: every API call is made by Plume's Rust core. You can delete a key in the settings.
 - **Settings**: a JSON file in `%APPDATA%\io.github.joaonino91.plume\`, without any key.
@@ -135,7 +172,7 @@ This is about the app. The online trial on plumetext.com is different: your text
 ## Limits
 
 - **Apps running as administrator**: Windows doesn't let a normal app send keys to an app running as administrator. Plume can't paste there: it copies the result and tells you to press Ctrl + V. Ctrl + C + C may not work in those apps either. Copy your text, open Plume from its icon and paste it in.
-- **Windows and Android** for now.
+- **Windows, Mac (Apple silicon) and Android** for now.
 
 ## Antivirus and SmartScreen
 
@@ -168,6 +205,8 @@ npm run tauri build -- --bundles nsis
 
 It lands in `src-tauri/target/release/bundle/nsis/`.
 
+**Mac**: the `.dmg` is built on GitHub by [`mac.yml`](.github/workflows/mac.yml). On an Apple silicon Mac with [Rust](https://rustup.rs), [Node.js LTS](https://nodejs.org) and Apple's developer tools (`xcode-select --install`): `npm ci`, then `npm run tauri build -- --bundles app,dmg`.
+
 **Android**: the APK is built on GitHub by [`android.yml`](.github/workflows/android.yml) (Java 21, Android SDK and NDK, Rust target `aarch64-linux-android`). Its steps show how to build it yourself, with your own signing key.
 
 **Demo mode**: `npm run dev`, then open <http://localhost:1420> in a browser. The interface runs on its own, with sample texts, without any key or AI call. Parameters let you pick what to show, for example `?view=settings&lang=de&theme=dark` (`view`: popup, settings, onboarding; `tab`: translate, rewrite; `theme`: light, dark, system).
@@ -190,13 +229,13 @@ src/                 interface (HTML, CSS, TypeScript, Vite)
   lib/               diff, calls to the Rust core
   views/             popup, settings, first launch
 src-tauri/           Rust core (Tauri 2)
-  src/hotkey/        Ctrl + C + C detection
+  src/hotkey/        Ctrl + C + C detection (⌘ + C + C on a Mac)
   src/paste_back/    Replace
   src/providers.rs   the AIs and their addresses
   src/ai.rs          API calls, with streaming
   src/language.rs    language of the text, target of Auto
   src/prompts.rs     instructions sent to the AI
-  src/secrets.rs     API keys in the Windows vault
+  src/secrets.rs     API keys in the Windows vault or the macOS Keychain
   src/update.rs      new version check on GitHub
   src/android.rs     Android: text received, Replace, Share
   gen/android/       Android project (selection menu, card)
