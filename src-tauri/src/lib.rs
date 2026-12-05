@@ -19,6 +19,7 @@ mod shortcut;
 mod sse;
 mod state;
 mod tray;
+mod update;
 mod window;
 
 use std::time::Duration;
@@ -103,6 +104,8 @@ pub fn run() {
                 hotkey::macos::start(move |trigger| capture::on_double_copy(&app_for_hook, trigger));
             }
             shortcut::register(handle, &fallback);
+            // Nouvelle version sur GitHub ? Une minute après le démarrage, puis une fois par jour au plus.
+            update::start(handle);
 
             let at_login = std::env::args().any(|arg| arg == AUTOSTART_FLAG);
             let restarted = std::env::var_os(RESTART_ENV).is_some();
@@ -154,6 +157,8 @@ pub fn run() {
             commands::set_view,
             commands::run_ai,
             commands::cancel_ai,
+            commands::check_updates,
+            commands::open_update_page,
             commands::mac_permissions,
             commands::allow_mac_permission,
         ])
