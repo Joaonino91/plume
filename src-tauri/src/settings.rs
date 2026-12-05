@@ -82,6 +82,15 @@ pub struct Settings {
     pub rewrite_mode: String,
     pub show_changes: bool,
     pub onboarding_done: bool,
+    /// Chercher une fois par jour si une nouvelle version est publiée sur GitHub (update.rs).
+    /// Absent des fichiers écrits avant la 1.1.0 : activé, comme pour une nouvelle installation.
+    pub check_updates: bool,
+    /// Nouvelle version dont l'utilisateur a masqué le bandeau dans la popup (vide : aucune).
+    /// Le bandeau revient pour la version suivante.
+    pub update_dismissed: String,
+    /// Dernière version de Plume dont l'utilisateur a vu « Quoi de neuf ». Vide : jamais vu, ou réglages
+    /// écrits avant la 1.2.0. Après le premier lancement, elle prend la version installée.
+    pub last_seen_version: String,
 }
 
 impl Default for Settings {
@@ -112,6 +121,9 @@ impl Default for Settings {
             rewrite_mode: "fix".into(),
             show_changes: true,
             onboarding_done: false,
+            check_updates: true,
+            update_dismissed: String::new(),
+            last_seen_version: String::new(),
         }
     }
 }
@@ -119,6 +131,14 @@ impl Default for Settings {
 fn keep_if_allowed(value: &mut String, allowed: &[&str], default: &str) {
     if !allowed.contains(&value.as_str()) {
         *value = default.to_string();
+    }
+}
+
+/// Un numéro de version (« 1.2.0 ») ou rien : tout le reste est effacé.
+fn clean_version(value: &mut String) {
+    let valid = value.len() <= 20 && value.chars().all(|c| c.is_ascii_digit() || c == '.');
+    if !valid {
+        value.clear();
     }
 }
 
@@ -186,6 +206,8 @@ impl Settings {
         if self.fallback_shortcut.trim().is_empty() {
             self.fallback_shortcut = defaults.fallback_shortcut;
         }
+        clean_version(&mut self.update_dismissed);
+        clean_version(&mut self.last_seen_version);
         self
     }
 }
@@ -281,6 +303,17 @@ mod tests {
         }
         let s = Settings { open_tab: "ailleurs".into(), ..Settings::default() }.sanitized();
         assert_eq!(s.open_tab, "translate");
+    }
+
+    #[test]
+    fn recherche_de_mises_a_jour_activee_par_defaut() {
+        assert!(Settings::default().check_updates);
+        // Un fichier écrit avant la 1.1.0 l'obtient aussi.
+        let old: Settings = serde_json::from_str(r#"{ "settingsVersion": 2, "theme": "dark" }"#).unwrap();
+        assert!(migrate(old).sanitized().check_updates);
+        // Le choix de l'utilisateur est gardé.
+        let off: Settings = serde_json::from_str(r#"{ "settingsVersion": 2, "checkUpdates": false }"#).unwrap();
+        assert!(!migrate(off).sanitized().check_updates);
     }
 
     #[test]
@@ -388,6 +421,21 @@ mod tests {
     fn les_regles_trop_longues_sont_coupees() {
         let s = Settings { rules: Some("a".repeat(MAX_RULES_CHARS + 10)), ..Settings::default() }.sanitized();
         assert_eq!(s.rules.unwrap().chars().count(), MAX_RULES_CHARS);
+    }
+
+    #[test]
+    fn seuls_des_numeros_de_version_sont_gardes() {
+        let s = Settings { update_dismissed: "1.3.0".into(), last_seen_version: "1.2.0".into(), ..Settings::default() }.sanitized();
+        assert_eq!((s.update_dismissed.as_str(), s.last_seen_version.as_str()), ("1.3.0", "1.2.0"));
+        let s = Settings { update_dismissed: "<b>1.3</b>".into(), last_seen_version: "9".repeat(30), ..Settings::default() }.sanitized();
+        assert_eq!((s.update_dismissed.as_str(), s.last_seen_version.as_str()), ("", ""));
+    }
+
+    #[test]
+    fn un_vieux_fichier_sans_version_vue_montre_quoi_de_neuf() {
+        // Réglages écrits avant la 1.2.0 : pas de version vue, donc « Quoi de neuf » s'affichera.
+        let s: Settings = serde_json::from_str(r#"{ "onboardingDone": true, "checkUpdates": true }"#).unwrap();
+        assert!(s.onboarding_done && s.last_seen_version.is_empty() && s.update_dismissed.is_empty());
     }
 
     #[test]

@@ -6,6 +6,7 @@ import type { App } from '../lib/app';
 import { diffWords } from '../lib/diff';
 import { h, icon, iconButton, ICONS, spacer } from '../lib/dom';
 import { t } from '../lib/i18n';
+import { openWhatsNew } from './whats-new';
 
 /** Pause après la dernière frappe avant de relancer Plume (comme un traducteur en direct). */
 const EDIT_DELAY_MS = 900;
@@ -147,6 +148,20 @@ export function renderPopup(app: App): HTMLElement {
   );
   const actions = h('div', { class: 'actions' }, runButton, spacer(), copyButton, replaceButton);
 
+  // Nouvelle version de Plume publiée : un bandeau sous la barre du haut. La croix le masque
+  // jusqu'à la version suivante. Pas de jaune (réservé à l'icône, au bouton principal et au diff).
+  const updateBanner = h(
+    'div',
+    { class: 'update-banner', id: 'popup-update', role: 'status', hidden: true },
+    h('i', { class: 'dot', 'aria-hidden': 'true' }),
+    h('span', { class: 'update-text' }),
+    h('button', { type: 'button', class: 'btn btn-small', onclick: () => void api.openUpdatePage() }, icon(ICONS.external), t('settings.update.download')),
+    iconButton(ICONS.close, t('popup.updateHide'), () => {
+      void app.update({ updateDismissed: app.snap.update ?? '' });
+      updatePopupUpdate(app);
+    }),
+  );
+
   // Barre d'état
   const status = h('footer', { class: 'status', id: 'popup-status' }, h('i', { class: 'dot' }), h('span'));
 
@@ -219,7 +234,8 @@ export function renderPopup(app: App): HTMLElement {
   }
 
   selectTab(popup.tab);
-  const view = h('div', { class: 'view popup' }, bar, sourceZone, options, resultZone, actions, status);
+  const view = h('div', { class: 'view popup' }, bar, updateBanner, sourceZone, options, resultZone, actions, status);
+  showWhatsNew(app, view);
   // Ctrl + Entrée : relancer.
   view.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && event.ctrlKey) {
@@ -240,6 +256,7 @@ function refresh(app: App, root: ParentNode = document): void {
   renderResult(app, root);
   updateRunButton(root);
   updateActions(root);
+  updatePopupUpdate(app, root);
   if (popup.error) setStatus(popup.error, true, root);
   else if (popup.waiting && popup.text.length > app.snap.settings.autoRunLimit) {
     setStatus(t('info.longText', { n: popup.text.length }), true, root);
@@ -330,8 +347,33 @@ function setStatus(message: string, warning: boolean, root: ParentNode = documen
   const status = root.querySelector('#popup-status');
   if (!status) return;
   status.querySelector('.dot')?.classList.toggle('paused', warning);
-  const text = status.querySelector('span');
+  const text = status.querySelector(':scope > span');
   if (text) text.textContent = message;
+}
+
+/** Affiche ou cache le bandeau « Plume 1.3.0 est disponible », sauf pour une version déjà masquée. */
+export function updatePopupUpdate(app: App, root: ParentNode = document): void {
+  const banner = root.querySelector<HTMLElement>('#popup-update');
+  if (!banner) return;
+  const version = app.snap.update;
+  const show = Boolean(version) && version !== app.snap.settings.updateDismissed;
+  banner.hidden = !show;
+  const text = banner.querySelector('.update-text');
+  if (text) text.textContent = show && version ? t('popup.update', { version }) : '';
+}
+
+/**
+ * « Quoi de neuf » : après une mise à jour, une carte par-dessus la popup, jusqu'au clic sur OK.
+ * Rien après une nouvelle installation (le premier lancement note la version installée).
+ * Les versions précédentes restent repliées sous la liste (voir `whats-new.ts`).
+ */
+function showWhatsNew(app: App, view: HTMLElement): void {
+  const { settings, version } = app.snap;
+  if (!settings.onboardingDone || settings.lastSeenVersion === version) return;
+  openWhatsNew(view, version, false, () => {
+    void app.update({ lastSeenVersion: version });
+    focusPopup();
+  });
 }
 
 /**
@@ -438,5 +480,11 @@ export function loadCapturedText(app: App, text: string | null): void {
 
 /** Place le curseur dans « Ton texte » quand la popup s'affiche. */
 export function focusPopup(): void {
+  // « Quoi de neuf » affiché : le curseur reste sur son bouton OK.
+  const whatsNewButton = document.querySelector<HTMLButtonElement>('.whats-new .btn');
+  if (whatsNewButton) {
+    whatsNewButton.focus();
+    return;
+  }
   document.querySelector<HTMLTextAreaElement>('.source-input')?.focus();
 }

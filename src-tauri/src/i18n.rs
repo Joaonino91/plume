@@ -103,6 +103,7 @@ mod tests {
             "tray.quit",
             "tray.tooltipActive",
             "tray.tooltipPaused",
+            "tray.update",
         ];
         for (code, _) in LANGUAGES {
             for key in keys {

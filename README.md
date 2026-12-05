@@ -40,6 +40,7 @@
 - The result appears as it's written. You can edit it, copy it, paste it back with **Replace** or start again with **Retry** (Ctrl + Enter).
 - Light, dark or system theme, six accent colors and a few soft gradient backgrounds.
 - Interface in English, French, Spanish, German and Italian.
+- Plume lets you know when a new version is out (you can turn this off in the settings).
 - Small: the installer weighs about 2.5 MB. Plume uses WebView2, already part of Windows.
 
 ## Install
@@ -90,7 +91,8 @@ This is about the app. The online trial on plumetext.com is different: your text
   <img src=".github/readme/accueil-en.png" alt="Plume's welcome screen, which explains what it does with your data" width="400">
 </p>
 
-- **Network**: Plume only connects to the API of the AI you chose, at a fixed address listed in [`src-tauri/src/providers.rs`](src-tauri/src/providers.rs). No telemetry, no analytics, no update checks.
+- **Network**: Plume connects to the API of the AI you chose, at a fixed address listed in [`src-tauri/src/providers.rs`](src-tauri/src/providers.rs), and to GitHub to find out whether a new version is out (next point). No telemetry, no analytics.
+- **Updates**: one minute after startup, then at most once a day, Plume asks GitHub for the number of the latest published version, at a fixed address (`api.github.com/repos/Joaonino91/plume/releases/latest`). Nothing else is sent: not your text, not your key, not your settings, not your version number. As with any web page, GitHub sees your IP address. If there's a new version, Plume says so in the popup and in its icon's menu. It never installs anything on its own: "Download" opens the new version's page. To stop it, untick "Let me know when a new version of Plume is out" in the settings. The code is in [`src-tauri/src/update.rs`](src-tauri/src/update.rs).
 - **Language of your text**: in Translate, Plume recognizes it on your PC (alphabet, common words). When it can't, often for a single word, it first asks the same AI which language it is, then translates. The code is in [`src-tauri/src/language.rs`](src-tauri/src/language.rs).
 - **API keys**: one per AI, stored in the Windows Credential Manager. Never in a file, never in the logs, never shown in full (only the last 4 characters). The interface never receives the key: every API call is made by Plume's Rust core. You can delete a key in the settings.
 - **Settings**: a JSON file in `%APPDATA%\io.github.joaonino91.plume\`, without any key.
@@ -161,6 +163,7 @@ src-tauri/           Rust core (Tauri 2)
   src/language.rs    language of the text, target of Auto
   src/prompts.rs     instructions sent to the AI
   src/secrets.rs     API keys in the Windows vault
+  src/update.rs      new version check on GitHub
 ```
 
 ## Add an interface language
