@@ -14,8 +14,23 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// La clé de signature de Plume. Elle n'est jamais dans le dépôt : android.yml la reçoit des secrets
+// de GitHub et donne son chemin et son mot de passe ici. Sans elle, l'APK de version n'est pas signé.
+val plumeKeystore: String? = System.getenv("PLUME_KEYSTORE")
+
 android {
     compileSdk = 37
+    signingConfigs {
+        if (plumeKeystore != null) {
+            create("plume") {
+                storeFile = file(plumeKeystore)
+                storeType = "pkcs12"
+                storePassword = System.getenv("PLUME_KEYSTORE_PASSWORD")
+                keyAlias = "plume"
+                keyPassword = System.getenv("PLUME_KEYSTORE_PASSWORD")
+            }
+        }
+    }
     namespace = "io.github.joaonino91.plume"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
@@ -39,6 +54,9 @@ android {
             }
         }
         getByName("release") {
+            if (plumeKeystore != null) {
+                signingConfig = signingConfigs.getByName("plume")
+            }
             optimization {
                enable = true
             }

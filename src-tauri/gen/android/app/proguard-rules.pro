@@ -19,3 +19,9 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Plume : Tauri trouve les commandes du plugin Kotlin et lit leurs arguments par réflexion.
+# Les règles de Tauri le font déjà, celles-ci gardent Plume à l'abri d'un changement de leur côté.
+-keepattributes RuntimeVisibleAnnotations
+-keep class io.github.joaonino91.plume.PlumePlugin { *; }
+-keep class io.github.joaonino91.plume.TextArgs { *; }
