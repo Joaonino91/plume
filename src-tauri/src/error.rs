@@ -29,7 +29,7 @@ pub enum ErrorCode {
     Refused,
     /// Remplacer : l'app d'origine tourne en administrateur, Windows interdit d'y recoller.
     /// Le résultat a été copié à la place.
-    #[cfg_attr(target_os = "android", allow(dead_code))]
+    #[cfg_attr(not(windows), allow(dead_code))]
     Elevated,
     /// Remplacer : pas d'app d'origine (texte collé à la main, ou app fermée entre-temps).
     /// Le résultat a été copié à la place.
