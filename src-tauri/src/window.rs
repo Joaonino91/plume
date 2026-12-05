@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 // Sur Mac, la popup se place en points (LogicalPosition), voir `place_near_cursor`.
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(desktop, not(target_os = "macos")))]
 use tauri::{PhysicalPosition, PhysicalSize};
 
 use crate::state::AppState;
@@ -10,7 +10,9 @@ use crate::state::AppState;
 pub const MAIN: &str = "main";
 
 /// Décalage entre le curseur et la popup, et marge minimale avec le bord de l'écran.
+#[cfg_attr(not(desktop), allow(dead_code))]
 const CURSOR_OFFSET: f64 = 14.0;
+#[cfg_attr(not(desktop), allow(dead_code))]
 const SCREEN_MARGIN: f64 = 8.0;
 
 /// Les vues de l'interface : premier lancement, popup et réglages.
@@ -23,6 +25,7 @@ pub enum View {
 }
 
 /// Texte capturé par Ctrl + C + C, envoyé à l'interface. `None` : rien n'a été copié.
+#[cfg(desktop)]
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Capture {
@@ -41,6 +44,7 @@ pub fn show(app: &AppHandle, requested: View) {
 
     if let Some(window) = app.get_webview_window(MAIN) {
         state.mark_shown();
+        #[cfg(desktop)]
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
@@ -48,6 +52,7 @@ pub fn show(app: &AppHandle, requested: View) {
 }
 
 /// Ouvre la popup à côté de la souris avec le texte capturé, et lui donne le focus.
+#[cfg(desktop)]
 pub fn show_capture(app: &AppHandle, text: Option<String>) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
@@ -81,6 +86,10 @@ pub fn hide(app: &AppHandle) {
         state.cancel_job();
     }
     if let Some(window) = app.get_webview_window(MAIN) {
+        // Android : pas de fenêtre à cacher, on quitte l'écran de Plume (retour à l'app d'origine).
+        #[cfg(target_os = "android")]
+        crate::android::leave(&window);
+        #[cfg(desktop)]
         let _ = window.hide();
     }
 }
@@ -92,6 +101,7 @@ pub fn hide(app: &AppHandle) {
 /// Une fenêtre normale, présente dans la barre des tâches
 /// quand elle est ouverte et pas « toujours au premier plan ». Un clic ailleurs la fait passer
 /// derrière ; la barre des tâches la ramène. La croix et Échap la cachent dans la zone de notification.
+#[cfg(desktop)]
 pub fn create(app: &AppHandle, rounded: bool) -> tauri::Result<WebviewWindow> {
     // La fenêtre arrondie a une marge transparente de 12 px autour du contenu, pour l'ombre.
     let pad = if rounded { 24.0 } else { 0.0 };
@@ -113,8 +123,14 @@ pub fn create(app: &AppHandle, rounded: bool) -> tauri::Result<WebviewWindow> {
         .build()
 }
 
+/// Android : la fenêtre occupe le premier écran de Plume ouvert (voir android.rs pour les suivants).
+#[cfg(target_os = "android")]
+pub fn create(app: &AppHandle, _rounded: bool) -> tauri::Result<WebviewWindow> {
+    crate::android::create_window(app, None)
+}
+
 /// Place la fenêtre près du curseur, sur l'écran du curseur, en tenant compte de sa mise à l'échelle.
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(desktop, not(target_os = "macos")))]
 fn place_near_cursor(app: &AppHandle, window: &WebviewWindow) {
     let Ok(cursor) = app.cursor_position() else {
         return;
@@ -206,6 +222,7 @@ fn place_near_cursor(app: &AppHandle, window: &WebviewWindow) {
 }
 
 /// Un rectangle à l'écran, en pixels physiques (en points sur Mac).
+#[cfg_attr(not(desktop), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Area {
     pub x: f64,
@@ -216,6 +233,7 @@ pub struct Area {
 
 /// Calcule la place de la popup : à 14 px en bas à droite du curseur, de l'autre côté du curseur
 /// si elle déborde, et toujours entièrement dans la zone de travail de l'écran (barre des tâches exclue).
+#[cfg_attr(not(desktop), allow(dead_code))]
 pub fn place_near(cursor_x: f64, cursor_y: f64, size: (f64, f64), work: Area, scale: f64) -> Area {
     let offset = CURSOR_OFFSET * scale;
     let margin = SCREEN_MARGIN * scale;

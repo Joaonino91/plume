@@ -26,6 +26,8 @@ let current = REFERENCE;
 
 /** Plume tourne sur un Mac : les textes en `.mac` remplacent ceux de Windows (⌘ au lieu de Ctrl…). */
 export const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.userAgent);
+/** Plume tourne sur Android : les textes en `.android` remplacent ceux de Windows (pas de Ctrl + C + C…). */
+export const IS_ANDROID = typeof navigator !== 'undefined' && /Android/.test(navigator.userAgent);
 
 export function setLang(code: string): void {
   current = tables[code] ? code : FALLBACK;
@@ -33,9 +35,11 @@ export function setLang(code: string): void {
 }
 
 function lookup(key: string): string {
-  if (IS_MAC) {
-    const mac = tables[current]?.[`${key}.mac`] ?? tables[REFERENCE]?.[`${key}.mac`];
-    if (mac) return mac;
+  // Mac et Android ont leurs propres textes pour quelques clés (`.mac`, `.android`) : ⌘ au lieu de Ctrl, pas de Ctrl + C + C…
+  const platform = IS_MAC ? 'mac' : IS_ANDROID ? 'android' : null;
+  if (platform) {
+    const variant = tables[current]?.[`${key}.${platform}`] ?? tables[REFERENCE]?.[`${key}.${platform}`];
+    if (variant) return variant;
   }
   return tables[current]?.[key] ?? tables[REFERENCE]?.[key] ?? key;
 }

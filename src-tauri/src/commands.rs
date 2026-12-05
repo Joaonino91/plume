@@ -5,7 +5,11 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
+#[cfg(desktop)]
 use tauri_plugin_autostart::ManagerExt;
+// Android : un lanceur qui ne fait rien, Plume ne se lance pas au démarrage du téléphone.
+#[cfg(target_os = "android")]
+use crate::android::AutostartExt as ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::{
@@ -202,6 +206,8 @@ pub fn finish_onboarding(app: AppHandle, state: State<'_, AppState>) -> Result<A
     settings::save(&app, &settings).map_err(|_| ErrorCode::Settings)?;
     state.set_settings(settings);
     state.set_view(View::Popup);
+    // Android : pas de zone de notification où se cacher, l'interface passe à la popup.
+    #[cfg(desktop)]
     window::hide(&app);
     Ok(snapshot(&app, &state))
 }

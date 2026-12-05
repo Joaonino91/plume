@@ -176,12 +176,23 @@ fn platform_replace(app: &AppHandle, state: &AppState, text: String) -> Result<(
     Ok(())
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+// Android : le presse-papiers et le retour du texte à l'app d'origine passent par android.rs.
+#[cfg(target_os = "android")]
+fn platform_copy(text: &str) -> Result<(), ErrorCode> {
+    crate::android::copy(text)
+}
+
+#[cfg(target_os = "android")]
+fn platform_replace(app: &AppHandle, _state: &AppState, text: String) -> Result<(), ErrorCode> {
+    crate::android::replace(app, text)
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "android")))]
 fn platform_copy(_text: &str) -> Result<(), ErrorCode> {
     Err(ErrorCode::Unknown)
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "android")))]
 fn platform_replace(_app: &AppHandle, _state: &AppState, _text: String) -> Result<(), ErrorCode> {
     Err(ErrorCode::Unknown)
 }

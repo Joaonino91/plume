@@ -2,6 +2,9 @@
 //! et appels aux IA. Tout ce qui touche au système et aux clés API vit ici, jamais dans l'interface web.
 
 mod ai;
+#[cfg(target_os = "android")]
+mod android;
+#[cfg(desktop)]
 mod capture;
 mod commands;
 mod error;
@@ -15,16 +18,23 @@ mod prompts;
 mod providers;
 mod secrets;
 mod settings;
+#[cfg(desktop)]
 mod shortcut;
 mod sse;
 mod state;
+#[cfg(desktop)]
 mod tray;
 mod update;
 mod window;
 
+// Android : ni zone de notification ni raccourci de secours, ces deux modules n'y font rien.
+#[cfg(target_os = "android")]
+use android::{shortcut, tray};
+
 use std::time::Duration;
 
 use tauri::Manager;
+#[cfg(desktop)]
 use tauri_plugin_global_shortcut::ShortcutState;
 
 use crate::state::AppState;
@@ -40,8 +50,12 @@ pub const RESTART_ENV: &str = "PLUME_RESTARTED";
 /// Une perte de focus juste après l'ouverture vient de Windows, pas de l'utilisateur : on l'ignore.
 const BLUR_GRACE: Duration = Duration::from_millis(400);
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Sur ordinateur seulement : une seule instance, démarrage avec le système, raccourci de secours.
+    #[cfg(desktop)]
+    let builder = builder
         // Doit rester le premier plugin : relancer l'exe ouvre simplement la popup de l'instance déjà lancée.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             window::show(app, View::Popup);
@@ -50,7 +64,6 @@ pub fn run() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![AUTOSTART_FLAG]),
         ))
-        .plugin(tauri_plugin_opener::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
@@ -60,13 +73,21 @@ pub fn run() {
                     }
                 })
                 .build(),
-        )
+        );
+    // Android : le menu de sélection, Partager, le presse-papiers et le retour du texte (android.rs).
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(android::init());
+    builder
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             // Sur Mac, Plume vit dans la barre des menus, sans icône dans le Dock (voir aussi Info.plist).
             #[cfg(target_os = "macos")]
             {
                 app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             }
+            // Android : les clés vont dans le Keystore. À choisir avant de lire la moindre clé.
+            #[cfg(target_os = "android")]
+            android::use_keystore();
 
             let handle = app.handle();
             let settings = settings::load(handle);
@@ -79,7 +100,7 @@ pub fn run() {
             // Sinon une vieille copie (par exemple dans Téléchargements) continuerait d'être lancée.
             // `is_enabled` est faux si l'utilisateur a désactivé Plume dans le Gestionnaire des tâches :
             // ce choix-là est respecté.
-            #[cfg(not(debug_assertions))]
+            #[cfg(all(desktop, not(debug_assertions)))]
             {
                 use tauri_plugin_autostart::ManagerExt;
                 let launcher = handle.autolaunch();
@@ -130,8 +151,9 @@ pub fn run() {
                 api.prevent_close();
                 window::hide(window.app_handle());
             }
-            // « Masquer Plume quand je clique ailleurs » : seulement pour la popup.
-            tauri::WindowEvent::Focused(false) => {
+            // « Masquer Plume quand je clique ailleurs » : seulement pour la popup, et pas sur Android,
+            // où l'écran de Plume perd le focus dès qu'on ouvre le volet des notifications.
+            tauri::WindowEvent::Focused(false) if cfg!(desktop) => {
                 if let Some(state) = window.app_handle().try_state::<AppState>() {
                     if state.view() == View::Popup && state.settings().hide_on_blur && !state.shown_recently(BLUR_GRACE) {
                         window::hide(window.app_handle());
@@ -161,7 +183,18 @@ pub fn run() {
             commands::open_update_page,
             commands::mac_permissions,
             commands::allow_mac_permission,
+            #[cfg(target_os = "android")]
+            android::take_shared_text,
+            #[cfg(target_os = "android")]
+            android::share_result,
+            #[cfg(target_os = "android")]
+            android::paint_screen,
         ])
-        .run(tauri::generate_context!())
-        .expect("Plume n'a pas pu démarrer");
+        .build(tauri::generate_context!())
+        .expect("Plume n'a pas pu démarrer")
+        .run(|_app, _event| {
+            // Android : un nouvel écran de Plume (menu de sélection, Partager, icône) reçoit la fenêtre.
+            #[cfg(target_os = "android")]
+            android::on_run_event(_app, _event);
+        });
 }

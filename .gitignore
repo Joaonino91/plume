@@ -31,3 +31,8 @@ npm-debug.log*
 
 # Archives
 *.zip
+
+# Clés de signature Android (secrets : jamais dans le dépôt)
+*.jks
+*.keystore
+keystore.properties

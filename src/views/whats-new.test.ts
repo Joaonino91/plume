@@ -15,10 +15,10 @@ describe('« Quoi de neuf »', () => {
 
   it('aucune nouveauté oubliée dans les fichiers de langue', () => {
     const listed = new Set(CHANGELOG.flatMap((entry) => newsKeys(entry.version, entry.items)));
-    // Une variante Mac (« news.v112.1.mac ») remplace une nouveauté de la liste, elle n'en ajoute pas.
+    // Une variante Mac ou Android (« news.v112.1.mac ») remplace une nouveauté de la liste, elle n'en ajoute pas.
     const inFiles = Object.keys(reference)
       .filter((key) => key.startsWith('news.'))
-      .map((key) => key.replace(/\.mac$/, ''));
+      .map((key) => key.replace(/\.(mac|android)$/, ''));
     expect(inFiles.filter((key) => !listed.has(key))).toEqual([]);
   });
 

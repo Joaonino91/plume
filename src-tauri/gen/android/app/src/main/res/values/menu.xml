@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Les deux entrées de Plume dans le menu de sélection de texte. Anglais par défaut, comme l'interface. -->
+<resources>
+    <string name="menu_translate">Translate with Plume</string>
+    <string name="menu_fix">Fix with Plume</string>
+</resources>

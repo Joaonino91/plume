@@ -1,4 +1,5 @@
-//! Les clés API dans le coffre-fort du système (le Gestionnaire d'identification sous Windows).
+//! Les clés API dans le coffre-fort du système (le Gestionnaire d'identification sous Windows,
+//! le Keystore sur Android).
 //! Une clé par IA, pour pouvoir changer d'IA sans tout ressaisir.
 //!
 //! Les clés ne sortent jamais de ce module vers l'interface : seuls « une clé est enregistrée »
@@ -6,6 +7,9 @@
 
 use std::collections::BTreeMap;
 
+// Android : la même API, par keyring-core et le Keystore (choisi au démarrage dans android.rs).
+#[cfg(target_os = "android")]
+use keyring_core as keyring;
 use keyring::Entry;
 use serde::Serialize;
 

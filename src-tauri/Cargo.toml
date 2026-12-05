@@ -23,10 +23,22 @@ tauri-plugin-opener = "2"
 tauri-plugin-global-shortcut = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-reqwest = { version = "0.12", features = ["json", "stream"] }
-keyring = { version = "3", features = ["apple-native", "windows-native"] }
+# Le TLS dépend de la plateforme : voir plus bas.
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "charset", "http2"] }
 sys-locale = "0.3"
 tokio = { version = "1", features = ["time"] }
+
+# Ordinateur : clés dans le coffre-fort du système (Gestionnaire d'identification Windows,
+# Trousseau de macOS) et TLS du système, comme avec les options par défaut de reqwest.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+keyring = { version = "3", features = ["apple-native", "windows-native"] }
+reqwest = { version = "0.12", default-features = false, features = ["default-tls", "system-proxy"] }
+
+# Android : clés dans le Keystore d'Android, TLS en Rust (pas d'OpenSSL à embarquer).
+[target.'cfg(target_os = "android")'.dependencies]
+keyring-core = "1"
+android-native-keyring-store = "2"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 
 # API Win32 : hook clavier, presse-papiers, premier plan, touches simulées.
 [target.'cfg(windows)'.dependencies]

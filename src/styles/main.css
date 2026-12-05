@@ -878,3 +878,166 @@ details summary {
     transition: none !important;
   }
 }
+
+/* Android : un écran de téléphone, touché du doigt. Les barres d'Android sont laissées libres par le Kotlin. */
+:root.android {
+  -webkit-tap-highlight-color: transparent;
+}
+:root.android .kbd {
+  display: none;
+}
+:root.android .btn {
+  min-height: 44px;
+}
+:root.android .icon-btn {
+  width: 44px;
+  height: 44px;
+}
+:root.android .chip {
+  min-height: 40px;
+}
+/* Android : Partager à côté de Copier ; sur un écran étroit, Remplacer passe à la ligne et prend toute la largeur. */
+:root.android .actions {
+  flex-wrap: wrap;
+}
+:root.android .actions .btn-primary {
+  flex-grow: 1;
+}
+
+/*
+ * Android : la carte ouverte depuis une autre app (« Traduire avec Plume », « Corriger avec Plume »,
+ * Partager). La page est transparente : l'app d'origine reste visible derrière un voile, et la
+ * carte se pose en bas de l'écran. Le Kotlin donne la même couleur de voile aux barres d'Android.
+ */
+:root.sheet-open,
+:root.sheet-open body,
+:root.sheet-open .view.sheet-view {
+  background: transparent;
+}
+.sheet-view {
+  justify-content: flex-end;
+}
+.sheet-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.32);
+  animation: sheet-fade 0.18s ease-out;
+}
+.sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: calc(100% - 40px);
+  margin: 0 8px 8px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--backdrop);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
+  animation: sheet-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:root.sheet-closing .sheet-scrim,
+:root.sheet-closing .sheet {
+  opacity: 0;
+  transition: opacity 0.14s ease-in;
+}
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.sheet-logo {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  margin-right: 4px;
+}
+.sheet-head .tabs {
+  min-width: 0;
+  margin-left: 0;
+}
+.sheet-head .tab {
+  min-width: 0;
+  min-height: 36px;
+  padding: 5px 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Écran étroit : les onglets d'abord, l'icône de Plume ensuite. */
+@media (max-width: 400px) {
+  .sheet-logo {
+    display: none;
+  }
+}
+/* Les modes de Réécrire défilent sur une ligne, sans le champ de consigne libre. */
+.sheet-options {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 0;
+  scrollbar-width: none;
+}
+.sheet-options::-webkit-scrollbar {
+  display: none;
+}
+.sheet-options .chip {
+  flex: none;
+}
+.sheet-options .select {
+  min-width: 0;
+  flex: 1;
+}
+.sheet .zone-result {
+  flex: 1 1 auto;
+  min-height: 120px;
+  max-height: 46vh;
+  margin: 0;
+}
+.sheet .result-text {
+  padding: 10px 12px 12px;
+}
+/* La barre d'état n'apparaît que pour une alerte, et jamais en double avec l'erreur du résultat. */
+.sheet-status {
+  padding: 0 2px;
+  border-top: 0;
+}
+.sheet-status:not(:has(.dot.paused)),
+.sheet:has(.result-text.err) .sheet-status {
+  display: none;
+}
+.sheet-status span {
+  white-space: normal;
+}
+.sheet-actions {
+  display: flex;
+  gap: 8px;
+}
+.sheet-actions .btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.sheet-actions .sheet-run:not(.waiting) {
+  flex: none;
+  width: 44px;
+  padding: 0;
+}
+.sheet-run:not(.waiting) .btn-label {
+  display: none;
+}
+.sheet-replace {
+  width: 100%;
+  min-height: 48px;
+  font-size: 15px;
+}
