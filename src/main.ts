@@ -2,7 +2,7 @@ import './styles/main.css';
 
 import { api, onAi, onCapture, onPaused, onUpdate, onView, type AppSnapshot, type SharedText, type View } from './lib/api';
 import type { App } from './lib/app';
-import { IS_ANDROID, setLang } from './lib/i18n';
+import { IS_ANDROID, IS_MAC, setLang } from './lib/i18n';
 import { applyAppearance } from './lib/theme';
 import { renderOnboarding } from './views/onboarding';
 import {
@@ -121,7 +121,7 @@ function installKeyboard(): void {
     // Pas de rechargement, d'impression ni de recherche du moteur web : Plume n'est pas une page web.
     const key = event.key.toLowerCase();
     const blockedWithCtrl = ['r', 'p', 'f', 'g', 'j', 'u', 's', 'o', 'n'];
-    if (event.key === 'F5' || event.key === 'F3' || event.key === 'F7' || (event.ctrlKey && !event.shiftKey && blockedWithCtrl.includes(key))) {
+    if (event.key === 'F5' || event.key === 'F3' || event.key === 'F7' || ((event.ctrlKey || (IS_MAC && event.metaKey)) && !event.shiftKey && blockedWithCtrl.includes(key))) {
       event.preventDefault();
     }
   });

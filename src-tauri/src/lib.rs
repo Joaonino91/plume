@@ -80,6 +80,11 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            // Sur Mac, Plume vit dans la barre des menus, sans icône dans le Dock (voir aussi Info.plist).
+            #[cfg(target_os = "macos")]
+            {
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            }
             // Android : les clés vont dans le Keystore. À choisir avant de lire la moindre clé.
             #[cfg(target_os = "android")]
             android::use_keystore();
@@ -112,6 +117,12 @@ pub fn run() {
             {
                 let app_for_hook = handle.clone();
                 hotkey::windows::start(move |trigger| capture::on_double_copy(&app_for_hook, trigger));
+            }
+            // ⌘ + C + C : écoute du clavier en lecture seule, dès que macOS l'autorise.
+            #[cfg(target_os = "macos")]
+            {
+                let app_for_hook = handle.clone();
+                hotkey::macos::start(move |trigger| capture::on_double_copy(&app_for_hook, trigger));
             }
             shortcut::register(handle, &fallback);
             // Nouvelle version sur GitHub ? Une minute après le démarrage, puis une fois par jour au plus.
@@ -170,6 +181,8 @@ pub fn run() {
             commands::cancel_ai,
             commands::check_updates,
             commands::open_update_page,
+            commands::mac_permissions,
+            commands::allow_mac_permission,
             #[cfg(target_os = "android")]
             android::take_shared_text,
             #[cfg(target_os = "android")]

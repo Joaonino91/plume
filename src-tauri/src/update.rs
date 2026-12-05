@@ -4,6 +4,7 @@
 //! Plume ne télécharge et n'installe rien tout seul : il signale la nouvelle version, et l'utilisateur
 //! va chercher l'installateur sur la page de la release.
 //! Le réglage « Me prévenir quand une nouvelle version de Plume sort » (activé par défaut) arrête tout.
+//! Sur Mac, rien pour l'instant : sans version Mac publiée, Plume signalerait l'installateur Windows.
 //!
 //! Sur Android, trois différences. Android ferme Plume dès qu'on ne s'en sert plus : la première
 //! recherche part quelques secondes après l'ouverture, et Plume note la date et le résultat de la
@@ -120,6 +121,9 @@ async fn fetch(http: &Client, current: &str) -> Result<Option<String>, ErrorCode
 /// Cherche une nouvelle version et prévient l'interface et la zone de notification si ça change.
 /// Renvoie la nouvelle version, ou rien si Plume est à jour.
 pub async fn check(app: &AppHandle) -> Result<Option<String>, ErrorCode> {
+    if cfg!(target_os = "macos") {
+        return Ok(None);
+    }
     let (http, current) = {
         let state = app.state::<AppState>();
         (state.http.clone(), app.package_info().version.to_string())
@@ -154,6 +158,9 @@ pub fn check_soon(app: &AppHandle) {
 /// Lance la recherche en arrière-plan : une minute après le démarrage, puis une fois par jour au plus.
 /// Sur Android, reprend d'abord la dernière recherche : le bandeau s'affiche tout de suite.
 pub fn start(app: &AppHandle) {
+    if cfg!(target_os = "macos") {
+        return;
+    }
     if REMEMBER {
         restore(app);
     }

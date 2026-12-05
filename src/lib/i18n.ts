@@ -24,6 +24,8 @@ for (const { code } of LANGUAGES) {
 
 let current = REFERENCE;
 
+/** Plume tourne sur un Mac : les textes en `.mac` remplacent ceux de Windows (⌘ au lieu de Ctrl…). */
+export const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.userAgent);
 /** Plume tourne sur Android : les textes en `.android` remplacent ceux de Windows (pas de Ctrl + C + C…). */
 export const IS_ANDROID = typeof navigator !== 'undefined' && /Android/.test(navigator.userAgent);
 
@@ -33,20 +35,22 @@ export function setLang(code: string): void {
 }
 
 function lookup(key: string): string {
-  if (IS_ANDROID) {
-    const android = tables[current]?.[`${key}.android`] ?? tables[REFERENCE]?.[`${key}.android`];
-    if (android) return android;
+  // Mac et Android ont leurs propres textes pour quelques clés (`.mac`, `.android`) : ⌘ au lieu de Ctrl, pas de Ctrl + C + C…
+  const platform = IS_MAC ? 'mac' : IS_ANDROID ? 'android' : null;
+  if (platform) {
+    const variant = tables[current]?.[`${key}.${platform}`] ?? tables[REFERENCE]?.[`${key}.${platform}`];
+    if (variant) return variant;
   }
   return tables[current]?.[key] ?? tables[REFERENCE]?.[key] ?? key;
 }
 
 /**
  * Texte traduit pour une clé. `{shortcut}` est remplacé par le raccourci dans la langue courante
- * (Strg + C + C en allemand), les nombres sont formatés à la façon de la langue.
+ * (Strg + C + C en allemand, ⌘ + C + C sur Mac), les nombres sont formatés à la façon de la langue.
  */
 export function t(key: string, vars: Vars = {}): string {
   const raw = lookup(key);
-  const all: Vars = { shortcut: tables[current]?.['shortcut.trigger'] ?? 'Ctrl + C + C', ...vars };
+  const all: Vars = { shortcut: lookup('shortcut.trigger'), ...vars };
   return raw.replace(/\{(\w+)\}/g, (match, name: string) => {
     if (!(name in all)) return match;
     const value = all[name];

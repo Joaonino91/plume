@@ -18,8 +18,9 @@ import {
 } from '../lib/api';
 import type { App } from '../lib/app';
 import { h, icon, iconButton, ICONS, spacer } from '../lib/dom';
-import { IS_ANDROID, LANGUAGES, t } from '../lib/i18n';
+import { IS_ANDROID, IS_MAC, LANGUAGES, t } from '../lib/i18n';
 import { openWhatsNew } from './whats-new';
+import { permissionsCard } from './permissions';
 
 /** Réglage propre à l'ordinateur (fenêtre, clavier, démarrage) : absent sur Android. */
 function desktopOnly<T>(make: () => T): T | null {
@@ -39,6 +40,8 @@ export function renderSettings(app: App): HTMLElement {
     'div',
     { class: 'scroll', 'data-scroll': true },
     keySection(app),
+    // Sur Mac seulement : où en sont les autorisations (elles peuvent se perdre à une nouvelle version).
+    permissionsCard(),
     modelSection(app),
     rulesSection(app),
     optionsSection(app),
@@ -531,6 +534,8 @@ function updateSection(app: App): HTMLElement {
     });
   });
 
+  // Sur Mac, pas de recherche de mises à jour pour l'instant (update.rs) : seulement « Quoi de neuf ».
+  if (IS_MAC) return section(t('settings.update.title'), whatsNew);
   return section(
     t('settings.update.title'),
     checkbox(t('settings.update.auto'), app.snap.settings.checkUpdates, (checkUpdates) => void app.update({ checkUpdates })),

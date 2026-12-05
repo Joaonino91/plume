@@ -40,6 +40,10 @@
         "languages": ["French", "English", "Spanish", "German", "Italian"],
         "displayLanguageSelector": false
       }
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-"
     }
   }
 }

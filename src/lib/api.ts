@@ -137,7 +137,7 @@ export const api = {
   copyResult: (text: string) => invoke<void>('copy_result', { text }),
   /**
    * Remplacer : Plume se cache et recolle le résultat dans l'app d'origine.
-   * Erreur `elevated` ou `noTarget` : impossible de recoller, mais le résultat a été copié.
+   * Erreur `elevated`, `noTarget` ou `accessibility` (Mac) : impossible de recoller, mais le résultat a été copié.
    */
   replaceResult: (text: string) => invoke<void>('replace_result', { text }),
   /** Redémarre Plume (pour appliquer le style de la fenêtre) ; il rouvre ensuite ses réglages. */
@@ -229,6 +229,7 @@ const ERROR_CODES = [
   'refused',
   'elevated',
   'noTarget',
+  'accessibility',
   'clipboard',
   'unknown',
 ] as const;
