@@ -5,7 +5,7 @@ import { api, currentProvider, errorMessage, REWRITE_MODES, TRANSLATE_TARGETS, t
 import type { App } from '../lib/app';
 import { diffWords } from '../lib/diff';
 import { h, icon, iconButton, ICONS, spacer } from '../lib/dom';
-import { t } from '../lib/i18n';
+import { IS_ANDROID, t } from '../lib/i18n';
 import { openWhatsNew } from './whats-new';
 
 /** Pause après la dernière frappe avant de relancer Plume (comme un traducteur en direct). */
@@ -34,6 +34,11 @@ const popup = {
    * Plume place le curseur sur Remplacer : il suffit d'appuyer sur Entrée.
    */
   focusReplace: false,
+  /**
+   * Remplacer est proposé. Toujours sur ordinateur ; sur Android, seulement quand l'app d'origine
+   * attend le résultat (texte modifiable sélectionné, puis « Plume » dans le menu).
+   */
+  canReplace: !IS_ANDROID,
   /** Traduire en Auto : la langue choisie par Plume pour le dernier résultat, affichée à côté de « Auto ». */
   autoTarget: null as string | null,
   /** Numéro de la demande en cours : les réponses d'une demande plus ancienne sont ignorées. */
@@ -142,7 +147,7 @@ export function renderPopup(app: App): HTMLElement {
   const copyButton = h('button', { type: 'button', class: 'btn', id: 'popup-copy', onclick: () => copyResult(app) }, icon(ICONS.copy), t('popup.copy'));
   const replaceButton = h(
     'button',
-    { type: 'button', class: 'btn btn-primary', id: 'popup-replace', title: t('popup.replaceHint'), onclick: () => replaceResult(app) },
+    { type: 'button', class: 'btn btn-primary', id: 'popup-replace', title: t('popup.replaceHint'), hidden: !popup.canReplace, onclick: () => replaceResult(app) },
     t('popup.replace'),
     h('span', { class: 'kbd', 'aria-hidden': 'true' }, '↵'),
   );
@@ -448,20 +453,27 @@ export function handleAiEvent(app: App, event: AiEvent): void {
 /**
  * Met dans « Ton texte » ce que Ctrl + C + C vient de capturer, puis lance Plume.
  * `null` : rien n'était sélectionné, on le dit dans la barre d'état.
+ * `canReplace` (Android) : l'app d'origine attend le résultat, Remplacer est proposé.
  */
-export function loadCapturedText(app: App, text: string | null): void {
+export function loadCapturedText(app: App, text: string | null, canReplace = true): void {
   // Onglet choisi dans les réglages (Traduire par défaut), sauf « le dernier utilisé ».
   const wanted = app.snap.settings.openTab;
   if (wanted !== 'last' && popup.tab !== wanted) {
     popup.tab = wanted;
     app.rerender();
   }
+  popup.canReplace = canReplace;
+  const replaceButton = document.querySelector<HTMLButtonElement>('#popup-replace');
+  if (replaceButton) replaceButton.hidden = !canReplace;
   const source = document.querySelector<HTMLTextAreaElement>('.source-input');
   if (!source) return;
   popup.text = text ?? '';
   source.value = popup.text;
-  source.focus();
-  source.setSelectionRange(0, 0);
+  // Sur Android, pas de clavier qui s'ouvre tout seul par-dessus le résultat.
+  if (!IS_ANDROID) {
+    source.focus();
+    source.setSelectionRange(0, 0);
+  }
   source.scrollTop = 0;
   popup.focusReplace = text !== null;
   if (text === null) {
@@ -486,5 +498,6 @@ export function focusPopup(): void {
     whatsNewButton.focus();
     return;
   }
-  document.querySelector<HTMLTextAreaElement>('.source-input')?.focus();
+  // Sur Android, le clavier ne s'ouvre que quand on touche « Ton texte ».
+  if (!IS_ANDROID) document.querySelector<HTMLTextAreaElement>('.source-input')?.focus();
 }

@@ -18,8 +18,13 @@ import {
 } from '../lib/api';
 import type { App } from '../lib/app';
 import { h, icon, iconButton, ICONS, spacer } from '../lib/dom';
-import { LANGUAGES, t } from '../lib/i18n';
+import { IS_ANDROID, LANGUAGES, t } from '../lib/i18n';
 import { openWhatsNew } from './whats-new';
+
+/** Réglage propre à l'ordinateur (fenêtre, clavier, démarrage, mises à jour) : absent sur Android. */
+function desktopOnly<T>(make: () => T): T | null {
+  return IS_ANDROID ? null : make();
+}
 
 export function renderSettings(app: App): HTMLElement {
   const bar = h(
@@ -39,7 +44,7 @@ export function renderSettings(app: App): HTMLElement {
     optionsSection(app),
     shortcutsSection(app),
     appearanceSection(app),
-    updateSection(app),
+    desktopOnly(() => updateSection(app)),
     h('p', { class: 'about' }, t('settings.about', { version: app.snap.version })),
   );
   return h('div', { class: 'view settings' }, bar, body);
@@ -385,10 +390,10 @@ function optionsSection(app: App): HTMLElement {
       limit,
       h('span', null, t('settings.options.characters')),
     ),
-    checkbox(t('settings.options.hideOnBlur'), s.hideOnBlur, (hideOnBlur) => void app.update({ hideOnBlur })),
+    desktopOnly(() => checkbox(t('settings.options.hideOnBlur'), s.hideOnBlur, (hideOnBlur) => void app.update({ hideOnBlur }))),
     checkbox(t('settings.options.stripEmDashes'), s.stripEmDashes, (stripEmDashes) => void app.update({ stripEmDashes })),
-    checkbox(t('settings.options.restoreClipboard'), s.restoreClipboard, (restoreClipboard) => void app.update({ restoreClipboard })),
-    checkbox(t('settings.options.autostart'), app.snap.autostart, (enabled, input) => {
+    desktopOnly(() => checkbox(t('settings.options.restoreClipboard'), s.restoreClipboard, (restoreClipboard) => void app.update({ restoreClipboard }))),
+    desktopOnly(() => checkbox(t('settings.options.autostart'), app.snap.autostart, (enabled, input) => {
       api
         .setAutostart(enabled)
         .then((autostart) => {
@@ -399,7 +404,7 @@ function optionsSection(app: App): HTMLElement {
           input.checked = !enabled;
           setMsg(errorMessage(error, currentProvider(app.snap).vendor), 'error');
         });
-    }),
+    })),
     msg,
   );
 }
@@ -478,11 +483,16 @@ function shortcutsSection(app: App): HTMLElement {
     t('settings.shortcuts.title'),
     h('span', { class: 'label' }, openLabel),
     choice(openLabel, openTabs, s.openTab, (openTab) => void app.update({ openTab })),
-    h('label', { class: 'label', for: 'double-delay' }, t('settings.shortcuts.delay', { shortcut: t('shortcut.trigger') })),
-    h('div', { class: 'row' }, delay, delayValue),
-    h('label', { class: 'label', for: 'fallback-shortcut' }, t('settings.shortcuts.fallback')),
-    shortcut,
-    h('p', { class: 'hint' }, t('settings.shortcuts.fallbackHint')),
+    // Android : ni double Ctrl + C ni raccourci de secours, Plume s'ouvre depuis le menu de sélection.
+    ...(IS_ANDROID
+      ? []
+      : [
+          h('label', { class: 'label', for: 'double-delay' }, t('settings.shortcuts.delay', { shortcut: t('shortcut.trigger') })),
+          h('div', { class: 'row' }, delay, delayValue),
+          h('label', { class: 'label', for: 'fallback-shortcut' }, t('settings.shortcuts.fallback')),
+          shortcut,
+          h('p', { class: 'hint' }, t('settings.shortcuts.fallbackHint')),
+        ]),
   );
 }
 
@@ -572,20 +582,22 @@ function appearanceSection(app: App): HTMLElement {
     choice(t('settings.appearance.accent'), accents, s.accent, (accent) => void app.update({ accent })),
     h('span', { class: 'label' }, t('settings.appearance.backdrop')),
     choice(t('settings.appearance.backdrop'), backdrops, s.backdrop, (backdrop) => void app.update({ backdrop })),
-    h('span', { class: 'label' }, t('settings.appearance.window')),
-    choice(
-      t('settings.appearance.window'),
-      [
-        ['native', t('settings.appearance.windowNative')],
-        ['rounded', t('settings.appearance.windowRounded')],
-      ],
-      s.windowStyle,
-      (windowStyle) => {
-        void app.update({ windowStyle });
-        syncRestart();
-      },
+    desktopOnly(() => h('span', { class: 'label' }, t('settings.appearance.window'))),
+    desktopOnly(() =>
+      choice(
+        t('settings.appearance.window'),
+        [
+          ['native', t('settings.appearance.windowNative')],
+          ['rounded', t('settings.appearance.windowRounded')],
+        ],
+        s.windowStyle,
+        (windowStyle) => {
+          void app.update({ windowStyle });
+          syncRestart();
+        },
+      ),
     ),
-    restart,
+    desktopOnly(() => restart),
     h('label', { class: 'label', for: 'ui-language' }, t('settings.appearance.language')),
     language,
   );

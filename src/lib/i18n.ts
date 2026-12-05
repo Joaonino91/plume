@@ -24,9 +24,20 @@ for (const { code } of LANGUAGES) {
 
 let current = REFERENCE;
 
+/** Plume tourne sur Android : les textes en `.android` remplacent ceux de Windows (pas de Ctrl + C + C…). */
+export const IS_ANDROID = typeof navigator !== 'undefined' && /Android/.test(navigator.userAgent);
+
 export function setLang(code: string): void {
   current = tables[code] ? code : FALLBACK;
   document.documentElement.lang = current;
+}
+
+function lookup(key: string): string {
+  if (IS_ANDROID) {
+    const android = tables[current]?.[`${key}.android`] ?? tables[REFERENCE]?.[`${key}.android`];
+    if (android) return android;
+  }
+  return tables[current]?.[key] ?? tables[REFERENCE]?.[key] ?? key;
 }
 
 /**
@@ -34,7 +45,7 @@ export function setLang(code: string): void {
  * (Strg + C + C en allemand), les nombres sont formatés à la façon de la langue.
  */
 export function t(key: string, vars: Vars = {}): string {
-  const raw = tables[current]?.[key] ?? tables[REFERENCE]?.[key] ?? key;
+  const raw = lookup(key);
   const all: Vars = { shortcut: tables[current]?.['shortcut.trigger'] ?? 'Ctrl + C + C', ...vars };
   return raw.replace(/\{(\w+)\}/g, (match, name: string) => {
     if (!(name in all)) return match;

@@ -878,3 +878,21 @@ details summary {
     transition: none !important;
   }
 }
+
+/* Android : un écran de téléphone, touché du doigt. Les barres d'Android sont laissées libres par le Kotlin. */
+:root.android {
+  -webkit-tap-highlight-color: transparent;
+}
+:root.android .kbd {
+  display: none;
+}
+:root.android .btn {
+  min-height: 44px;
+}
+:root.android .icon-btn {
+  width: 44px;
+  height: 44px;
+}
+:root.android .chip {
+  min-height: 40px;
+}

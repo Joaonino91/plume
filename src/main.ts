@@ -1,8 +1,8 @@
 import './styles/main.css';
 
-import { api, onAi, onCapture, onPaused, onUpdate, onView, type AppSnapshot, type View } from './lib/api';
+import { api, onAi, onCapture, onPaused, onUpdate, onView, type AppSnapshot, type SharedText, type View } from './lib/api';
 import type { App } from './lib/app';
-import { setLang } from './lib/i18n';
+import { IS_ANDROID, setLang } from './lib/i18n';
 import { applyAppearance } from './lib/theme';
 import { renderOnboarding } from './views/onboarding';
 import { focusPopup, handleAiEvent, loadCapturedText, renderPopup, updatePopupStatus, updatePopupUpdate } from './views/popup';
@@ -16,11 +16,14 @@ let view: View = 'popup';
 let settingsReturn: View | null = null;
 /** Les enregistrements de réglages passent l'un après l'autre, jamais dans le désordre. */
 let saving: Promise<unknown> = Promise.resolve();
+/** Android : texte reçu d'une autre app, mis dans la popup dès qu'une clé est enregistrée. */
+let shared: SharedText | null = null;
 
 function applyGlobal(): void {
   setLang(snap.uiLang);
   applyAppearance(snap.settings.theme, snap.settings.accent, snap.settings.backdrop);
   document.documentElement.dataset.window = snap.windowStyleActive;
+  document.documentElement.classList.toggle('android', IS_ANDROID);
 }
 
 function render(keepScroll = false): void {
@@ -32,6 +35,14 @@ function render(keepScroll = false): void {
   if (view === 'popup') focusPopup();
 }
 
+/** Android : le texte reçu du menu de sélection ou de Partager va dans la popup, puis Plume le traite. */
+function deliverShared(): void {
+  if (!shared || view !== 'popup' || !snap.key.saved) return;
+  const { text, canReplace } = shared;
+  shared = null;
+  loadCapturedText(app, text, canReplace);
+}
+
 const app: App = {
   get snap() {
     return snap;
@@ -41,6 +52,7 @@ const app: App = {
     view = snap.key.saved ? next : 'onboarding';
     void api.setView(view);
     render();
+    deliverShared();
   },
   closeSettings() {
     if (settingsReturn) app.go(settingsReturn);
@@ -94,6 +106,10 @@ async function boot(): Promise<void> {
   applyGlobal();
   render();
   installKeyboard();
+  if (IS_ANDROID) {
+    shared = await api.takeSharedText().catch(() => null);
+    deliverShared();
+  }
 
   await onView(async (next) => {
     snap = await api.getAppState();

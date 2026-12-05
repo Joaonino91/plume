@@ -206,6 +206,8 @@ pub fn finish_onboarding(app: AppHandle, state: State<'_, AppState>) -> Result<A
     settings::save(&app, &settings).map_err(|_| ErrorCode::Settings)?;
     state.set_settings(settings);
     state.set_view(View::Popup);
+    // Android : pas de zone de notification où se cacher, l'interface passe à la popup.
+    #[cfg(desktop)]
     window::hide(&app);
     Ok(snapshot(&app, &state))
 }

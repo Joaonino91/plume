@@ -3,7 +3,7 @@ import logoUrl from '../assets/plume-icone.svg';
 import { api, currentProvider, errorMessage, findProvider, providerName } from '../lib/api';
 import type { App } from '../lib/app';
 import { h, icon, iconButton, ICONS, spacer } from '../lib/dom';
-import { t } from '../lib/i18n';
+import { IS_ANDROID, t } from '../lib/i18n';
 
 export function renderOnboarding(app: App): HTMLElement {
   const view = h('div', { class: 'view onboarding' });
@@ -140,7 +140,8 @@ export function renderOnboarding(app: App): HTMLElement {
     done.addEventListener('click', async () => {
       done.disabled = true;
       try {
-        await api.setAutostart(autostart.checked);
+        // Android : Plume ne se lance pas avec le téléphone, le menu de sélection l'ouvre.
+        if (!IS_ANDROID) await api.setAutostart(autostart.checked);
       } catch {
         // Le démarrage avec Windows se règle aussi plus tard dans les réglages.
       }
@@ -165,8 +166,8 @@ export function renderOnboarding(app: App): HTMLElement {
         h('li', null, h('strong', null, t('onboarding.tuto.step2'))),
         h('li', null, t('onboarding.tuto.step3')),
       ),
-      h('p', { class: 'hint' }, t('onboarding.tuto.tray')),
-      h('label', { class: 'check' }, autostart, h('span', null, t('onboarding.tuto.autostart'))),
+      IS_ANDROID ? null : h('p', { class: 'hint' }, t('onboarding.tuto.tray')),
+      IS_ANDROID ? null : h('label', { class: 'check' }, autostart, h('span', null, t('onboarding.tuto.autostart'))),
       message,
     );
     return [body, footer(3, done)];
