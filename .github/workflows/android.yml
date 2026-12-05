@@ -96,11 +96,23 @@ jobs:
       - name: Vérifier la signature
         run: |
           rm -f "$RUNNER_TEMP/plume-android.keystore"
+          find src-tauri/gen/android/app/build/outputs/apk -name '*.apk'
           APK=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -n 1)
           test -n "$APK"
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner
-          "$APKSIGNER" verify --print-certs "$APK" | grep -E 'Signer #1 certificate (DN|SHA-256)'
-          "$APKSIGNER" verify --print-certs "$APK" | grep -qi 'SHA-256 digest: c60a4ebe3e484dbf2f13cf97d34ac0d41e9f2112d3e4790a6fa8a3f9d51516d2'
+          echo "APK : $APK"
+          echo "apksigner : $APKSIGNER"
+          # Tout ce que dit apksigner est public (certificat et empreintes) : on l'affiche en entier.
+          if ! "$APKSIGNER" verify --verbose --print-certs "$APK" > signature.txt 2>&1; then
+            cat signature.txt
+            echo "::error::La signature de l'APK n'est pas valide."
+            exit 1
+          fi
+          grep -v '^WARNING' signature.txt
+          if ! grep -qi 'c60a4ebe3e484dbf2f13cf97d34ac0d41e9f2112d3e4790a6fa8a3f9d51516d2' signature.txt; then
+            echo "::error::L'APK n'est pas signé avec la clé de Plume."
+            exit 1
+          fi
           cp "$APK" Plume_android.apk
 
       - name: Garder l'APK
