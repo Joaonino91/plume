@@ -1,0 +1,70 @@
+# Version de test pour Mac (puce Apple) : tests, puis Plume.app dans un .dmg, gardé 14 jours sur la
+# page de la compilation (artefact). Rien n'est publié : pas de release ici. Les installateurs Windows
+# et les releases restent dans release.yml.
+# Signature « ad hoc » seulement (src-tauri/tauri.conf.json), sans notarisation Apple : au premier
+# lancement, macOS demande de confirmer l'ouverture dans Réglages Système.
+name: Mac (test)
+
+on:
+  push:
+    # `mac` : branche de travail de la version Mac, en attendant de la rejoindre dans `main`.
+    branches: [main, mac]
+    paths:
+      - 'src/**'
+      - 'src-tauri/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - 'tsconfig.json'
+      - '.github/workflows/mac.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    name: Version de test pour Mac (puce Apple)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Installer les dépendances de l'interface
+        run: npm ci
+
+      - name: Tests de l'interface (Vitest)
+        run: npm test
+
+      # Le cœur Rust embarque l'interface compilée : il en a besoin pour ses tests.
+      - name: Compiler l'interface
+        run: npm run build
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Tests du cœur Rust
+        working-directory: src-tauri
+        run: cargo test --locked
+
+      - name: Fabriquer Plume.app et le .dmg
+        run: npm run tauri -- build --bundles app,dmg
+
+      - name: Garder le .dmg (14 jours)
+        uses: actions/upload-artifact@v7
+        with:
+          name: Plume-mac-test
+          path: src-tauri/target/release/bundle/dmg/*.dmg
+          retention-days: 14
+          if-no-files-found: error

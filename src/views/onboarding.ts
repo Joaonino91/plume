@@ -4,6 +4,7 @@ import { api, currentProvider, errorMessage, findProvider, providerName } from '
 import type { App } from '../lib/app';
 import { h, icon, iconButton, ICONS, spacer } from '../lib/dom';
 import { IS_ANDROID, t } from '../lib/i18n';
+import { permissionsCard } from './permissions';
 
 export function renderOnboarding(app: App): HTMLElement {
   const view = h('div', { class: 'view onboarding' });
@@ -159,6 +160,8 @@ export function renderOnboarding(app: App): HTMLElement {
       'div',
       { class: 'scroll' },
       h('h1', { class: 'page-title' }, t('onboarding.tuto.title')),
+      // Sur Mac seulement : les deux autorisations sans lesquelles ⌘ + C + C et Remplacer ne marchent pas.
+      permissionsCard(),
       h(
         'ol',
         { class: 'steps' },

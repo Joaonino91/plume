@@ -1,7 +1,8 @@
 //! Détection du double Ctrl + C, par un hook clavier.
 //!
 //! Ce fichier ne dépend pas du système : la logique se teste sans Windows.
-//! La partie propre à Windows (hook clavier, presse-papiers, premier plan) est dans `windows.rs`.
+//! La partie propre à Windows (hook clavier, presse-papiers, premier plan) est dans `windows.rs`,
+//! celle propre au Mac dans `macos.rs` (⌘ y joue le rôle de Ctrl : ⌘ + C + C).
 //! Le hook ne regarde que les touches Ctrl et C. Toutes les autres passent sans être lues.
 
 use std::{
@@ -11,6 +12,8 @@ use std::{
 
 #[cfg(windows)]
 pub mod windows;
+#[cfg(target_os = "macos")]
+pub mod macos;
 
 /// Marque posée par Plume sur les touches qu'il simule lui-même (Ctrl + C du raccourci de secours,
 /// Ctrl + V de Remplacer), pour que le hook les ignore. Les autres touches simulées (clavier visuel

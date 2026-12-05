@@ -34,6 +34,10 @@ pub enum ErrorCode {
     /// Remplacer : pas d'app d'origine (texte collé à la main, ou app fermée entre-temps).
     /// Le résultat a été copié à la place.
     NoTarget,
+    /// Remplacer, sur Mac : sans l'autorisation « Accessibilité », macOS ignore le ⌘ + V de Plume.
+    /// Le résultat a été copié à la place.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    Accessibility,
     /// Le presse-papiers est resté verrouillé par une autre app.
     Clipboard,
     /// Tout le reste.
