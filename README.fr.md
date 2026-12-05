@@ -91,7 +91,7 @@ L'API se paie à l'usage, à part des abonnements comme ChatGPT Plus ou Claude P
 
 ## Sur Mac
 
-Pour les Mac à puce Apple (M1 et plus récents), sous macOS 11 ou plus récent. Pas de version pour les Mac Intel.
+Pour les Mac à puce Apple (M1 et plus récents), sous macOS 11 ou plus récent. Pas de version pour les Mac Intel. La marche à suivre est aussi sur [plumetext.com](https://plumetext.com/fr/mac.html).
 
 **Installer**
 

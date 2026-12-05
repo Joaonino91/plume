@@ -91,7 +91,7 @@ The API is billed by usage, separately from subscriptions like ChatGPT Plus or C
 
 ## On a Mac
 
-For Macs with Apple silicon (M1 and later), running macOS 11 or later. There's no version for Intel Macs.
+For Macs with Apple silicon (M1 and later), running macOS 11 or later. There's no version for Intel Macs. The same steps are also on [plumetext.com](https://plumetext.com/mac.html).
 
 **Install**
 
