@@ -1,10 +1,13 @@
-# Fabrique une version de test de Plume pour Android (APK pour téléphones ARM 64 bits, Android 7 et plus).
-# Rien n'est publié : l'APK reste 14 jours dans les « artifacts » de l'exécution, puis disparaît.
+# Fabrique Plume pour Android (APK pour téléphones ARM 64 bits, Android 7 et plus).
+# Sur la branche android : version de test, gardée 14 jours dans les « artifacts » de l'exécution.
+# Quand une version est étiquetée (par exemple v1.3.0) : l'APK est aussi ajouté à la release en brouillon
+# préparée par release.yml, sous le nom fixe Plume_android.apk. Rien n'est publié : on publie à la main.
 name: Android
 
 on:
   push:
     branches: [android]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -122,3 +125,41 @@ jobs:
           path: Plume_android.apk
           if-no-files-found: error
           retention-days: 14
+
+  # Un job à part, le seul qui peut écrire dans les releases : il ne compile rien et ne lance que l'action
+  # officielle de GitHub qui récupère l'APK vérifié par le job précédent.
+  release:
+    name: Ajouter l'APK à la release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Plume_android
+
+      - name: Ajouter l'APK à la release en brouillon
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -l Plume_android.apk
+          sha256sum Plume_android.apk
+          # release.yml prépare la release en brouillon en même temps : on l'attend, 40 minutes au plus.
+          for i in $(seq 1 80); do
+            if gh release view "$TAG" > /dev/null 2>&1; then break; fi
+            sleep 30
+          done
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::error::Pas de release $TAG : l'APK reste dans les artifacts de cette exécution."
+            exit 1
+          fi
+          # Jamais dans une release déjà publiée : on publie seulement ce qui a été testé.
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != "true" ]; then
+            echo "::error::La release $TAG est déjà publiée : l'APK n'y est pas ajouté."
+            exit 1
+          fi
+          gh release upload "$TAG" Plume_android.apk --clobber
