@@ -982,6 +982,13 @@ details summary {
     display: none;
   }
 }
+/* Nouvelle version : le bandeau prend toute la largeur de la carte, son texte peut passer à la ligne. */
+.sheet .update-banner {
+  margin: 0;
+}
+.sheet .update-text {
+  white-space: normal;
+}
 /* Les modes de Réécrire défilent sur une ligne, sans le champ de consigne libre. */
 .sheet-options {
   flex-wrap: nowrap;

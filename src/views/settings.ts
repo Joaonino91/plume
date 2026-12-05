@@ -21,7 +21,7 @@ import { h, icon, iconButton, ICONS, spacer } from '../lib/dom';
 import { IS_ANDROID, LANGUAGES, t } from '../lib/i18n';
 import { openWhatsNew } from './whats-new';
 
-/** Réglage propre à l'ordinateur (fenêtre, clavier, démarrage, mises à jour) : absent sur Android. */
+/** Réglage propre à l'ordinateur (fenêtre, clavier, démarrage) : absent sur Android. */
 function desktopOnly<T>(make: () => T): T | null {
   return IS_ANDROID ? null : make();
 }
@@ -44,7 +44,7 @@ export function renderSettings(app: App): HTMLElement {
     optionsSection(app),
     shortcutsSection(app),
     appearanceSection(app),
-    desktopOnly(() => updateSection(app)),
+    updateSection(app),
     h('p', { class: 'about' }, t('settings.about', { version: app.snap.version })),
   );
   return h('div', { class: 'view settings' }, bar, body);
@@ -497,7 +497,8 @@ function shortcutsSection(app: App): HTMLElement {
 }
 
 // Mises à jour : Plume regarde une fois par jour si une nouvelle version est publiée (activé par défaut).
-// Il n'installe rien tout seul : « Télécharger » ouvre la page de la nouvelle version.
+// Il n'installe rien tout seul : « Télécharger » ouvre la page de la nouvelle version (sur Android,
+// télécharge l'APK).
 function updateSection(app: App): HTMLElement {
   const [msg, setMsg] = message();
   const download = h('button', { type: 'button', class: 'btn btn-small', hidden: true, onclick: () => void api.openUpdatePage() }, icon(ICONS.external), t('settings.update.download'));
@@ -535,7 +536,8 @@ function updateSection(app: App): HTMLElement {
     checkbox(t('settings.update.auto'), app.snap.settings.checkUpdates, (checkUpdates) => void app.update({ checkUpdates })),
     h('div', { class: 'row' }, checkNow, download),
     msg,
-    whatsNew,
+    // Android : les nouveautés des versions passées parlent de Windows (« ton ordi », Ctrl + C + C).
+    desktopOnly(() => whatsNew),
   );
 }
 

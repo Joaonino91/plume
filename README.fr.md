@@ -96,7 +96,7 @@ Pour les téléphones sous Android 7 ou plus récent, avec un processeur ARM 64 
 2. Ouvre-le. La première fois, Android te demande d'autoriser ton navigateur ou l'app Fichiers à installer des apps inconnues : autorise-le, puis touche **Installer**.
 3. Plume n'est pas sur Google Play : Play Protect peut le vérifier avant de l'installer.
 
-Les nouvelles versions s'installent par-dessus l'ancienne : tes réglages et tes clés restent. Sur Android, Plume ne cherche pas encore les nouvelles versions : suis les versions publiées de ce dépôt.
+Les nouvelles versions s'installent par-dessus l'ancienne : tes réglages et tes clés restent. Quand une nouvelle version sort, Plume le signale en haut de sa carte : touche **Télécharger**, puis ouvre l'APK téléchargé pour l'installer.
 
 **Au quotidien**
 
@@ -110,7 +110,7 @@ Les nouvelles versions s'installent par-dessus l'ancienne : tes réglages et tes
 
 - Plume demande seulement l'accès à Internet. Il ne lit jamais le clavier ni le presse-papiers : ton texte vient du menu de sélection ou de Partager. Il écrit dans le presse-papiers seulement quand tu touches Copier.
 - **Remplacer** rend le résultat à l'app par le menu de sélection d'Android : pas de touches simulées, pas de presse-papiers.
-- Tes clés API sont chiffrées avec une clé gardée dans le Keystore d'Android, dans l'espace privé de Plume. La sauvegarde d'Android est coupée pour Plume.
+- Tes clés API sont chiffrées avec une clé gardée dans le Keystore d'Android, dans l'espace privé de Plume. La sauvegarde d'Android et le transfert vers un nouveau téléphone sont coupés pour Plume : sur un nouveau téléphone, tu entres à nouveau ta clé.
 - L'APK est compilé par GitHub Actions ([`android.yml`](.github/workflows/android.yml)) et signé avec la clé de Plume. L'empreinte SHA-256 de son certificat est `C6:0A:4E:BE:3E:48:4D:BF:2F:13:CF:97:D3:4A:C0:D4:1E:9F:21:12:D3:E4:79:0A:6F:A8:A3:F9:D5:15:16:D2`.
 
 ## Tes données
@@ -124,7 +124,7 @@ Plume n'a pas de serveur. Ton texte part directement de ton PC ou de ton télép
 </p>
 
 - **Réseau** : Plume se connecte à l'API de l'IA de ton choix, à une adresse fixe de la liste [`src-tauri/src/providers.rs`](src-tauri/src/providers.rs), et à GitHub pour savoir s'il existe une nouvelle version (point suivant). Aucune télémétrie, aucune statistique.
-- **Mises à jour** : une minute après le démarrage, puis une fois par jour au plus, Plume demande à GitHub le numéro de la dernière version publiée, à une adresse fixe (`api.github.com/repos/Joaonino91/plume/releases/latest`). Rien d'autre n'est envoyé : ni ton texte, ni ta clé, ni tes réglages, ni le numéro de ta version. Comme pour n'importe quelle page web, GitHub voit ton adresse IP. S'il y a une nouvelle version, Plume le signale dans la popup et dans le menu de son icône. Il n'installe rien tout seul : « Télécharger » ouvre la page de la nouvelle version. Pour arrêter, décoche « Me prévenir quand une nouvelle version de Plume sort » dans les réglages. Le code est dans [`src-tauri/src/update.rs`](src-tauri/src/update.rs).
+- **Mises à jour** : une minute après le démarrage (sur Android, quelques secondes après l'ouverture de Plume), puis une fois par jour au plus, Plume demande à GitHub le numéro de la dernière version publiée, à une adresse fixe (`api.github.com/repos/Joaonino91/plume/releases/latest`). Rien d'autre n'est envoyé : ni ton texte, ni ta clé, ni tes réglages, ni le numéro de ta version. Comme pour n'importe quelle page web, GitHub voit ton adresse IP. S'il y a une nouvelle version, Plume le signale dans la popup et dans le menu de son icône, ou en haut de sa carte sur Android. Il n'installe rien tout seul : « Télécharger » ouvre la page de la nouvelle version (sur Android, il télécharge l'APK, que tu installes ensuite). Android ferme Plume quand tu ne t'en sers pas : là, Plume note la date et le résultat de sa dernière recherche dans un petit fichier, à côté de ses réglages. Pour arrêter, décoche « Me prévenir quand une nouvelle version de Plume sort » dans les réglages. Le code est dans [`src-tauri/src/update.rs`](src-tauri/src/update.rs).
 - **Langue de ton texte** : en Traduire, Plume la reconnaît sur ton PC (alphabet, mots courants). Quand il n'y arrive pas, souvent pour un mot seul, il demande d'abord à la même IA de quelle langue il s'agit, puis il traduit. Le code est dans [`src-tauri/src/language.rs`](src-tauri/src/language.rs).
 - **Clés API** : une par IA, rangée dans le Gestionnaire d'identification de Windows. Jamais dans un fichier, jamais dans les journaux, jamais affichée en entier (seulement les 4 derniers caractères). L'interface ne reçoit jamais la clé : tous les appels à l'API partent du cœur Rust de Plume. Tu peux supprimer une clé dans les réglages.
 - **Réglages** : un fichier JSON dans `%APPDATA%\io.github.joaonino91.plume\`, sans aucune clé.

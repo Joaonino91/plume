@@ -163,19 +163,7 @@ export function renderPopup(app: App): HTMLElement {
   const shareButton = IS_ANDROID ? shareResultButton(app) : null;
   const actions = h('div', { class: 'actions' }, runButton, spacer(), copyButton, shareButton, replaceButton);
 
-  // Nouvelle version de Plume publiée : un bandeau sous la barre du haut. La croix le masque
-  // jusqu'à la version suivante. Pas de jaune (réservé à l'icône, au bouton principal et au diff).
-  const updateBanner = h(
-    'div',
-    { class: 'update-banner', id: 'popup-update', role: 'status', hidden: true },
-    h('i', { class: 'dot', 'aria-hidden': 'true' }),
-    h('span', { class: 'update-text' }),
-    h('button', { type: 'button', class: 'btn btn-small', onclick: () => void api.openUpdatePage() }, icon(ICONS.external), t('settings.update.download')),
-    iconButton(ICONS.close, t('popup.updateHide'), () => {
-      void app.update({ updateDismissed: app.snap.update ?? '' });
-      updatePopupUpdate(app);
-    }),
-  );
+  const updateBanner = newVersionBanner(app);
 
   // Barre d'état
   const status = h('footer', { class: 'status', id: 'popup-status' }, h('i', { class: 'dot' }), h('span'));
@@ -310,6 +298,7 @@ function renderSheet(app: App): HTMLElement {
     'section',
     { class: 'sheet', role: 'dialog', 'aria-label': 'Plume' },
     head,
+    newVersionBanner(app),
     options,
     resultZone,
     status,
@@ -502,6 +491,25 @@ function setStatus(message: string, warning: boolean, root: ParentNode = documen
   status.querySelector('.dot')?.classList.toggle('paused', warning);
   const text = status.querySelector(':scope > span');
   if (text) text.textContent = message;
+}
+
+/**
+ * Nouvelle version de Plume publiée : un bandeau sous la barre du haut (sous les onglets de la carte,
+ * sur Android). La croix le masque jusqu'à la version suivante. Pas de jaune (réservé à l'icône,
+ * au bouton principal et au diff). Sur Android, « Télécharger » télécharge l'APK (update.rs).
+ */
+function newVersionBanner(app: App): HTMLElement {
+  return h(
+    'div',
+    { class: 'update-banner', id: 'popup-update', role: 'status', hidden: true },
+    h('i', { class: 'dot', 'aria-hidden': 'true' }),
+    h('span', { class: 'update-text' }),
+    h('button', { type: 'button', class: 'btn btn-small', onclick: () => void api.openUpdatePage() }, icon(ICONS.external), t('settings.update.download')),
+    iconButton(ICONS.close, t('popup.updateHide'), () => {
+      void app.update({ updateDismissed: app.snap.update ?? '' });
+      updatePopupUpdate(app);
+    }),
+  );
 }
 
 /** Affiche ou cache le bandeau « Plume 1.3.0 est disponible », sauf pour une version déjà masquée. */

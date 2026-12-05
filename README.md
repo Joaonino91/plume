@@ -96,7 +96,7 @@ For phones running Android 7 or later, with a 64-bit ARM processor (almost every
 2. Open it. The first time, Android asks you to allow your browser or Files app to install unknown apps: allow it, then tap **Install**.
 3. Plume isn't on Google Play, so Play Protect may check it before installing.
 
-New versions install over the old one: your settings and keys stay. Plume doesn't check for new versions on Android yet: watch this repository's releases.
+New versions install over the old one: your settings and keys stay. When a new version is out, Plume says so at the top of its card: tap **Download**, then open the downloaded APK to install it.
 
 **Everyday use**
 
@@ -110,7 +110,7 @@ New versions install over the old one: your settings and keys stay. Plume doesn'
 
 - Plume only asks for the Internet permission. It never reads the keyboard or the clipboard: your text comes from the selection menu or from Share. It writes to the clipboard only when you tap Copy.
 - **Replace** hands the result back to the app through Android's selection menu: no simulated keys, no clipboard.
-- Your API keys are encrypted with a key kept in the Android Keystore, in Plume's private storage. Android backup is turned off for Plume.
+- Your API keys are encrypted with a key kept in the Android Keystore, in Plume's private storage. Android backup and the transfer to a new phone are turned off for Plume: on a new phone, you enter your key again.
 - The APK is built by GitHub Actions ([`android.yml`](.github/workflows/android.yml)) and signed with Plume's own key. Its SHA-256 certificate fingerprint is `C6:0A:4E:BE:3E:48:4D:BF:2F:13:CF:97:D3:4A:C0:D4:1E:9F:21:12:D3:E4:79:0A:6F:A8:A3:F9:D5:15:16:D2`.
 
 ## Your data
@@ -124,7 +124,7 @@ This is about the app. The online trial on plumetext.com is different: your text
 </p>
 
 - **Network**: Plume connects to the API of the AI you chose, at a fixed address listed in [`src-tauri/src/providers.rs`](src-tauri/src/providers.rs), and to GitHub to find out whether a new version is out (next point). No telemetry, no analytics.
-- **Updates**: one minute after startup, then at most once a day, Plume asks GitHub for the number of the latest published version, at a fixed address (`api.github.com/repos/Joaonino91/plume/releases/latest`). Nothing else is sent: not your text, not your key, not your settings, not your version number. As with any web page, GitHub sees your IP address. If there's a new version, Plume says so in the popup and in its icon's menu. It never installs anything on its own: "Download" opens the new version's page. To stop it, untick "Let me know when a new version of Plume is out" in the settings. The code is in [`src-tauri/src/update.rs`](src-tauri/src/update.rs).
+- **Updates**: one minute after startup (on Android, a few seconds after Plume opens), then at most once a day, Plume asks GitHub for the number of the latest published version, at a fixed address (`api.github.com/repos/Joaonino91/plume/releases/latest`). Nothing else is sent: not your text, not your key, not your settings, not your version number. As with any web page, GitHub sees your IP address. If there's a new version, Plume says so in the popup and in its icon's menu, or at the top of its card on Android. It never installs anything on its own: "Download" opens the new version's page (on Android, it downloads the APK, which you then install). Android closes Plume when you're not using it, so there Plume notes the date and result of its last check in a small file next to its settings. To stop it, untick "Let me know when a new version of Plume is out" in the settings. The code is in [`src-tauri/src/update.rs`](src-tauri/src/update.rs).
 - **Language of your text**: in Translate, Plume recognizes it on your PC (alphabet, common words). When it can't, often for a single word, it first asks the same AI which language it is, then translates. The code is in [`src-tauri/src/language.rs`](src-tauri/src/language.rs).
 - **API keys**: one per AI, stored in the Windows Credential Manager. Never in a file, never in the logs, never shown in full (only the last 4 characters). The interface never receives the key: every API call is made by Plume's Rust core. You can delete a key in the settings.
 - **Settings**: a JSON file in `%APPDATA%\io.github.joaonino91.plume\`, without any key.
