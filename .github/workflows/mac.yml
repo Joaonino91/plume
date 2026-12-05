@@ -1,14 +1,16 @@
-# Version de test pour Mac (puce Apple) : tests, puis Plume.app dans un .dmg, gardé 14 jours sur la
-# page de la compilation (artefact). Rien n'est publié : pas de release ici. Les installateurs Windows
-# et les releases restent dans release.yml.
+# Fabrique Plume pour Mac (puce Apple) : tests, puis Plume.app dans un .dmg, gardé 14 jours sur la page
+# de la compilation (artefact).
+# Quand une version est étiquetée (par exemple v1.3.0) : le .dmg est aussi ajouté à la release en brouillon
+# préparée par release.yml, sous le nom fixe Plume_mac.dmg. Rien n'est publié : on publie à la main.
 # Signature « ad hoc » seulement (src-tauri/tauri.conf.json), sans notarisation Apple : au premier
 # lancement, macOS demande de confirmer l'ouverture dans Réglages Système.
-name: Mac (test)
+name: Mac
 
 on:
   push:
-    # `mac` : branche de travail de la version Mac, en attendant de la rejoindre dans `main`.
-    branches: [main, mac]
+    branches: [main]
+    # Les étiquettes ne tiennent pas compte de `paths` : chaque version a son .dmg.
+    tags: ['v*']
     paths:
       - 'src/**'
       - 'src-tauri/**'
@@ -28,7 +30,7 @@ concurrency:
 
 jobs:
   mac:
-    name: Version de test pour Mac (puce Apple)
+    name: Plume pour Mac (puce Apple)
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -61,10 +63,56 @@ jobs:
       - name: Fabriquer Plume.app et le .dmg
         run: npm run tauri -- build --bundles app,dmg
 
+      - name: Nommer le .dmg
+        run: |
+          DMG=$(find src-tauri/target/release/bundle/dmg -name '*.dmg' | head -n 1)
+          test -n "$DMG"
+          cp "$DMG" Plume_mac.dmg
+          ls -l Plume_mac.dmg
+          shasum -a 256 Plume_mac.dmg
+
       - name: Garder le .dmg (14 jours)
         uses: actions/upload-artifact@v7
         with:
-          name: Plume-mac-test
-          path: src-tauri/target/release/bundle/dmg/*.dmg
+          name: Plume_mac
+          path: Plume_mac.dmg
           retention-days: 14
           if-no-files-found: error
+
+  # Un job à part, le seul qui peut écrire dans les releases : il ne compile rien et ne lance que l'action
+  # officielle de GitHub qui récupère le .dmg fabriqué et testé par le job précédent.
+  release:
+    name: Ajouter le .dmg à la release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: mac
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Plume_mac
+
+      - name: Ajouter le .dmg à la release en brouillon
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -l Plume_mac.dmg
+          sha256sum Plume_mac.dmg
+          # release.yml prépare la release en brouillon en même temps : on l'attend, 40 minutes au plus.
+          for i in $(seq 1 80); do
+            if gh release view "$TAG" > /dev/null 2>&1; then break; fi
+            sleep 30
+          done
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::error::Pas de release $TAG : le .dmg reste dans les artifacts de cette exécution."
+            exit 1
+          fi
+          # Jamais dans une release déjà publiée : on publie seulement ce qui a été testé.
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != "true" ]; then
+            echo "::error::La release $TAG est déjà publiée : le .dmg n'y est pas ajouté."
+            exit 1
+          fi
+          gh release upload "$TAG" Plume_mac.dmg --clobber
