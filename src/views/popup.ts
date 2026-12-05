@@ -1,7 +1,7 @@
 // La popup : barre, « Ton texte », options du mode, résultat, boutons, barre d'état.
 // Traduire et Réécrire avec l'IA au fil de l'eau, voir les changements, Copier, Remplacer et Relancer.
 import logoUrl from '../assets/plume-icone.svg';
-import { api, currentProvider, errorMessage, REWRITE_MODES, TRANSLATE_TARGETS, type AiEvent, type Tab } from '../lib/api';
+import { api, currentProvider, errorMessage, REWRITE_MODES, TRANSLATE_TARGETS, type AiEvent, type SharedText, type Tab } from '../lib/api';
 import type { App } from '../lib/app';
 import { diffWords } from '../lib/diff';
 import { h, icon, iconButton, ICONS, spacer } from '../lib/dom';
@@ -12,6 +12,8 @@ import { openWhatsNew } from './whats-new';
 const EDIT_DELAY_MS = 900;
 /** Durée du « Copié » sur le bouton Copier. */
 const COPIED_MS = 1400;
+/** Android : temps de la petite animation de la carte qui se ferme (main.css). */
+const SHEET_CLOSE_MS = 140;
 
 /** Ce que la popup affiche, gardé quand elle est redessinée (retour des réglages, changement de langue). */
 const popup = {
@@ -39,6 +41,11 @@ const popup = {
    * attend le résultat (texte modifiable sélectionné, puis « Plume » dans le menu).
    */
   canReplace: !IS_ANDROID,
+  /**
+   * Android : Plume s'affiche en carte en bas de l'écran, par-dessus l'app d'où vient le texte
+   * (« Traduire avec Plume », « Corriger avec Plume » ou Partager). « Plus d'options » ouvre la popup complète.
+   */
+  sheet: false,
   /** Traduire en Auto : la langue choisie par Plume pour le dernier résultat, affichée à côté de « Auto ». */
   autoTarget: null as string | null,
   /** Numéro de la demande en cours : les réponses d'une demande plus ancienne sont ignorées. */
@@ -62,6 +69,7 @@ export function renderPopup(app: App): HTMLElement {
     popup.tab = settings.lastTab;
     popup.mode = settings.rewriteMode;
   }
+  if (popup.sheet) return renderSheet(app);
 
   // Barre du haut
   const tabButtons = (['translate', 'rewrite'] as const).map((id) =>
@@ -151,7 +159,9 @@ export function renderPopup(app: App): HTMLElement {
     t('popup.replace'),
     h('span', { class: 'kbd', 'aria-hidden': 'true' }, '↵'),
   );
-  const actions = h('div', { class: 'actions' }, runButton, spacer(), copyButton, replaceButton);
+  // Android : Partager ouvre le menu Partager du téléphone avec le résultat.
+  const shareButton = IS_ANDROID ? shareResultButton(app) : null;
+  const actions = h('div', { class: 'actions' }, runButton, spacer(), copyButton, shareButton, replaceButton);
 
   // Nouvelle version de Plume publiée : un bandeau sous la barre du haut. La croix le masque
   // jusqu'à la version suivante. Pas de jaune (réservé à l'icône, au bouton principal et au diff).
@@ -170,70 +180,13 @@ export function renderPopup(app: App): HTMLElement {
   // Barre d'état
   const status = h('footer', { class: 'status', id: 'popup-status' }, h('i', { class: 'dot' }), h('span'));
 
-  function renderOptions() {
-    if (popup.tab === 'translate') {
-      const select = h(
-        'select',
-        {
-          class: 'select',
-          'aria-label': t('popup.translateTo'),
-          onchange: (event: Event) => {
-            void app.update({ translateTarget: (event.target as HTMLSelectElement).value });
-            run(app, 'change');
-          },
-        },
-        ...TRANSLATE_TARGETS.map((code) => h('option', { value: code }, code === 'auto' ? autoLabel() : t(`lang.${code}`))),
-      );
-      select.value = app.snap.settings.translateTarget;
-      options.replaceChildren(h('span', { class: 'options-label' }, t('popup.translateTo')), select);
-      return;
-    }
-    const custom = h('input', {
-      type: 'text',
-      class: 'custom-input',
-      placeholder: t('popup.mode.customPlaceholder'),
-      'aria-label': t('popup.mode.customPlaceholder'),
-      value: popup.mode === 'custom' ? popup.instruction : '',
-    });
-    const chips = REWRITE_MODES.map((mode) => {
-      const chip = h(
-        'button',
-        {
-          type: 'button',
-          class: 'chip',
-          'aria-pressed': String(popup.mode === mode),
-          onclick: () => {
-            popup.mode = mode;
-            popup.instruction = '';
-            custom.value = '';
-            for (const other of chips) other.setAttribute('aria-pressed', String(other === chip));
-            void app.update({ rewriteMode: mode });
-            run(app, 'change');
-          },
-        },
-        t(`popup.mode.${mode}`),
-      );
-      return chip;
-    });
-    // Consigne libre : Entrée pour lancer.
-    custom.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter' || !custom.value.trim()) return;
-      event.preventDefault();
-      popup.mode = 'custom';
-      popup.instruction = custom.value.trim();
-      for (const chip of chips) chip.setAttribute('aria-pressed', 'false');
-      run(app, 'force');
-    });
-    options.replaceChildren(...chips, custom);
-  }
-
   function selectTab(next: Tab) {
     const changed = next !== popup.tab;
     popup.tab = next;
     for (const button of tabButtons) button.setAttribute('aria-selected', String(button.dataset.tab === popup.tab));
     resultLabel.textContent = t(popup.tab === 'translate' ? 'popup.result.translate' : 'popup.result.rewrite');
     changesToggle.hidden = popup.tab !== 'rewrite';
-    renderOptions();
+    renderOptions(app, options, true);
     if (app.snap.settings.lastTab !== popup.tab) void app.update({ lastTab: popup.tab });
     if (changed) run(app, 'change');
   }
@@ -252,6 +205,195 @@ export function renderPopup(app: App): HTMLElement {
   view.addEventListener('input', () => (popup.focusReplace = false));
   refresh(app, view);
   return view;
+}
+
+/**
+ * Les options du mode : la langue cible en Traduire, les modes en Réécrire.
+ * `withCustom` : avec le champ « Ou dis-moi quoi faire… » (pas dans la carte d'Android, faute de place).
+ */
+function renderOptions(app: App, options: HTMLElement, withCustom: boolean): void {
+  if (popup.tab === 'translate') {
+    const select = h(
+      'select',
+      {
+        class: 'select',
+        'aria-label': t('popup.translateTo'),
+        onchange: (event: Event) => {
+          void app.update({ translateTarget: (event.target as HTMLSelectElement).value });
+          run(app, 'change');
+        },
+      },
+      ...TRANSLATE_TARGETS.map((code) => h('option', { value: code }, code === 'auto' ? autoLabel() : t(`lang.${code}`))),
+    );
+    select.value = app.snap.settings.translateTarget;
+    options.replaceChildren(h('span', { class: 'options-label' }, t('popup.translateTo')), select);
+    return;
+  }
+  const custom = withCustom
+    ? h('input', {
+        type: 'text',
+        class: 'custom-input',
+        placeholder: t('popup.mode.customPlaceholder'),
+        'aria-label': t('popup.mode.customPlaceholder'),
+        value: popup.mode === 'custom' ? popup.instruction : '',
+      })
+    : null;
+  const chips = REWRITE_MODES.map((mode) => {
+    const chip = h(
+      'button',
+      {
+        type: 'button',
+        class: 'chip',
+        'aria-pressed': String(popup.mode === mode),
+        onclick: () => {
+          popup.mode = mode;
+          popup.instruction = '';
+          if (custom) custom.value = '';
+          for (const other of chips) other.setAttribute('aria-pressed', String(other === chip));
+          void app.update({ rewriteMode: mode });
+          run(app, 'change');
+        },
+      },
+      t(`popup.mode.${mode}`),
+    );
+    return chip;
+  });
+  // Consigne libre : Entrée pour lancer.
+  custom?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || !custom.value.trim()) return;
+    event.preventDefault();
+    popup.mode = 'custom';
+    popup.instruction = custom.value.trim();
+    for (const chip of chips) chip.setAttribute('aria-pressed', 'false');
+    run(app, 'force');
+  });
+  options.replaceChildren(...chips, ...(custom ? [custom] : []));
+}
+
+/**
+ * Android : la carte en bas de l'écran, par-dessus l'app d'où vient le texte, qui reste visible
+ * derrière un voile. Onglets, options du mode, résultat et boutons. Toucher le voile ferme Plume,
+ * « Plus d'options » ouvre la popup complète (texte d'origine, consigne libre, réglages).
+ */
+function renderSheet(app: App): HTMLElement {
+  const tabButtons = (['translate', 'rewrite'] as const).map((id) =>
+    h('button', { type: 'button', role: 'tab', class: 'tab', 'data-tab': id, 'aria-selected': String(id === popup.tab), onclick: () => selectTab(id) }, t(`popup.tab.${id}`)),
+  );
+  const head = h(
+    'header',
+    { class: 'sheet-head' },
+    h('img', { class: 'sheet-logo', src: logoUrl, alt: '', draggable: 'false' }),
+    h('div', { class: 'tabs', role: 'tablist' }, ...tabButtons),
+    h('div', { class: 'spacer' }),
+    iconButton(ICONS.expand, t('sheet.more'), () => expandSheet(app)),
+    iconButton(ICONS.close, t('popup.hide'), closeSheet),
+  );
+  const options = h('div', { class: 'options sheet-options' });
+  const result = h('div', {
+    class: 'result-text',
+    id: 'popup-result',
+    'data-placeholder': t('popup.result.placeholder'),
+    'aria-label': t('popup.result.placeholder'),
+    'aria-live': 'polite',
+  });
+  const resultZone = h('section', { class: 'zone-result', id: 'popup-result-zone' }, h('div', { class: 'ink', 'aria-hidden': 'true' }), result);
+  // La barre d'état ne s'affiche ici que pour une alerte (texte long, Remplacer impossible…).
+  const status = h('footer', { class: 'status sheet-status', id: 'popup-status' }, h('i', { class: 'dot' }), h('span'));
+  const runButton = h('button', { type: 'button', class: 'btn sheet-run', id: 'popup-run', onclick: () => run(app, 'force') });
+  const copyButton = h('button', { type: 'button', class: 'btn', id: 'popup-copy', onclick: () => copyResult(app) }, icon(ICONS.copy), t('popup.copy'));
+  const replaceButton = h(
+    'button',
+    { type: 'button', class: 'btn btn-primary sheet-replace', id: 'popup-replace', hidden: !popup.canReplace, onclick: () => replaceResult(app) },
+    t('popup.replace'),
+  );
+  const sheet = h(
+    'section',
+    { class: 'sheet', role: 'dialog', 'aria-label': 'Plume' },
+    head,
+    options,
+    resultZone,
+    status,
+    h('div', { class: 'sheet-actions' }, runButton, copyButton, shareResultButton(app)),
+    replaceButton,
+  );
+  const view = h('div', { class: 'view popup sheet-view' }, h('div', { class: 'sheet-scrim', onclick: closeSheet }), sheet);
+
+  function selectTab(next: Tab) {
+    const changed = next !== popup.tab;
+    popup.tab = next;
+    for (const button of tabButtons) button.setAttribute('aria-selected', String(button.dataset.tab === popup.tab));
+    renderOptions(app, options, false);
+    if (app.snap.settings.lastTab !== popup.tab) void app.update({ lastTab: popup.tab });
+    if (changed) run(app, 'change');
+  }
+
+  renderOptions(app, options, false);
+  refresh(app, view);
+  return view;
+}
+
+/** Android : la carte est affichée (et pas la popup complète). */
+export function isSheetOpen(): boolean {
+  return popup.sheet;
+}
+
+/** Android : ferme la carte et revient à l'app d'origine, après une courte animation. */
+function closeSheet(): void {
+  document.documentElement.classList.add('sheet-closing');
+  window.setTimeout(() => void api.hideWindow(), SHEET_CLOSE_MS);
+}
+
+/** Android : « Plus d'options » agrandit la carte en popup complète, avec le texte et le résultat. */
+function expandSheet(app: App): void {
+  popup.sheet = false;
+  app.rerender();
+}
+
+/** Android : un texte reçu d'une autre app s'ouvre dans la carte (si elle n'y est pas déjà), puis Plume le traite. */
+export function openSharedText(app: App, shared: SharedText): void {
+  if (!popup.sheet || popup.text !== shared.text) {
+    prepareSharedText(app, shared);
+    app.rerender();
+  }
+  run(app, 'open');
+}
+
+/**
+ * Android : prépare la carte pour un texte reçu d'une autre app, sans encore l'envoyer à l'IA.
+ * Au démarrage, la carte s'affiche ainsi d'emblée, sans passer par la popup complète.
+ * « Traduire avec Plume » ouvre Traduire, « Corriger avec Plume » Réécrire en Corriger.
+ * Partager suit l'onglet choisi dans les réglages, comme Ctrl + C + C sur ordinateur.
+ */
+export function prepareSharedText(app: App, shared: SharedText): void {
+  const settings = app.snap.settings;
+  if (!popup.started) {
+    popup.started = true;
+    popup.tab = settings.lastTab;
+    popup.mode = settings.rewriteMode;
+  }
+  if (shared.action === 'translate') {
+    popup.tab = 'translate';
+  } else if (shared.action === 'fix') {
+    popup.tab = 'rewrite';
+    popup.mode = 'fix';
+    popup.instruction = '';
+  } else if (settings.openTab !== 'last') {
+    popup.tab = settings.openTab;
+  }
+  popup.sheet = true;
+  popup.canReplace = shared.canReplace;
+  popup.text = shared.text;
+  popup.focusReplace = false;
+}
+
+/** Android : le bouton Partager (menu Partager du téléphone, avec le résultat). */
+function shareResultButton(app: App): HTMLButtonElement {
+  return h('button', { type: 'button', class: 'btn', id: 'popup-share', onclick: () => shareResult(app) }, icon(ICONS.share), t('popup.share'));
+}
+
+function shareResult(app: App): void {
+  if (popup.busy || !popup.result.trim()) return;
+  api.shareResult(popup.result).catch((error: unknown) => setStatus(errorMessage(error, currentProvider(app.snap).vendor), true));
 }
 
 /** Remet à jour ce qui dépend de l'état de la popup, sans la redessiner. */
@@ -296,13 +438,15 @@ function renderResult(app: App, root: ParentNode = document): void {
     return;
   }
   result.textContent = popup.result;
-  result.contentEditable = popup.busy || !popup.result ? 'false' : 'plaintext-only';
+  // Dans la carte d'Android, pas de clavier qui s'ouvre au moindre toucher : on retouche le résultat
+  // dans la popup complète (« Plus d'options »).
+  result.contentEditable = popup.busy || !popup.result || popup.sheet ? 'false' : 'plaintext-only';
 }
 
-/** Copier et Remplacer ne servent que quand un résultat est prêt. */
+/** Copier, Partager et Remplacer ne servent que quand un résultat est prêt. */
 function updateActions(root: ParentNode = document): void {
   const ready = !popup.busy && popup.result.trim() !== '';
-  for (const id of ['#popup-copy', '#popup-replace']) {
+  for (const id of ['#popup-copy', '#popup-share', '#popup-replace']) {
     const button = root.querySelector<HTMLButtonElement>(id);
     if (button) button.disabled = !ready;
   }
@@ -340,7 +484,11 @@ function setBusy(busy: boolean, root: ParentNode = document): void {
 function updateRunButton(root: ParentNode = document): void {
   const button = root.querySelector('#popup-run');
   if (!button) return;
-  button.replaceChildren(icon(ICONS.retry), t(popup.waiting ? 'popup.run' : 'popup.retry'));
+  const label = t(popup.waiting ? 'popup.run' : 'popup.retry');
+  // Dans la carte d'Android, Relancer n'est qu'une icône ; « Lancer » (texte long) garde son libellé.
+  button.classList.toggle('waiting', popup.waiting);
+  button.setAttribute('aria-label', label);
+  button.replaceChildren(icon(ICONS.retry), h('span', { class: 'btn-label' }, label));
 }
 
 /** Met à jour la barre d'état (détection active ou en pause) sans redessiner la popup. */

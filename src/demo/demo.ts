@@ -15,6 +15,8 @@
  * - `tab` : translate (par défaut) ou rewrite
  * - `stream=0` : affiche le résultat d'un coup, sans l'effet d'écriture
  * - `bg=0` : pas de fond « bureau » autour de la fenêtre
+ * - `shared` : translate, fix ou share, comme un texte reçu d'une autre app sur Android (la carte).
+ *   À ouvrir avec l'apparence d'un téléphone Android (outils du navigateur), sinon rien ne change.
  */
 import { emit } from '@tauri-apps/api/event';
 import { mockIPC } from '@tauri-apps/api/mocks';
@@ -114,6 +116,7 @@ export function installDemo(): () => void {
   const windowStyle = pick(params.get('window'), ['native', 'rounded'] as const, 'rounded');
   const stream = params.get('stream') !== '0';
   const withKey = view !== 'onboarding';
+  const shared = params.has('shared') ? pick(params.get('shared'), ['translate', 'fix', 'share'] as const, 'translate') : null;
 
   let settings: Settings = {
     settingsVersion: 2,
@@ -230,17 +233,23 @@ export function installDemo(): () => void {
           return null;
         case 'check_updates':
           return update;
+        case 'take_shared_text':
+          if (!shared) return null;
+          return { text: SAMPLES[lang][shared === 'fix' ? 'rewrite' : tab].text, canReplace: shared !== 'share', action: shared };
         default:
           // test_api_key, open_key_page, hide_window, copy_result, replace_result, restart_app, set_view, cancel_ai,
-          // open_update_page
+          // open_update_page, share_result, paint_screen
           return null;
       }
     },
     { shouldMockEvents: true },
   );
 
-  // Un fond de bureau neutre autour de la fenêtre aux coins arrondis, pour les captures.
-  if (windowStyle === 'rounded' && params.get('bg') !== '0') {
+  // Android : une app neutre derrière la carte, à la place de l'app d'où vient le texte.
+  if (shared) {
+    document.documentElement.style.background = 'linear-gradient(180deg, #dfe7f1, #f3efe7)';
+  } else if (windowStyle === 'rounded' && params.get('bg') !== '0') {
+    // Un fond de bureau neutre autour de la fenêtre aux coins arrondis, pour les captures.
     const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.style.background = dark
       ? 'linear-gradient(135deg, #2b2d33, #1b1c20)'
@@ -249,6 +258,6 @@ export function installDemo(): () => void {
 
   // Comme un Ctrl + C + C : le texte d'exemple arrive dans la popup, et Plume se lance.
   return () => {
-    if (view === 'popup') void emit('plume://capture', { text: SAMPLES[lang][tab].text });
+    if (view === 'popup' && !shared) void emit('plume://capture', { text: SAMPLES[lang][tab].text });
   };
 }

@@ -64,6 +64,9 @@ export const ICONS = {
   copy: ['M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z', 'M5 15V5a2 2 0 0 1 2-2h8'],
   check: ['M5 12.5l4.5 4.5L19 7.5'],
   external: ['M14 4h6v6', 'M20 4l-9 9', 'M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4'],
+  // Android : Partager, et « Plus d'options » (la carte s'agrandit en écran complet).
+  share: ['M12 15V3', 'M7 8l5-5 5 5', 'M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6'],
+  expand: ['M15 3h6v6', 'M9 21H3v-6', 'M21 3l-7 7', 'M3 21l7-7'],
 } as const;
 
 /** Bouton rond avec une icône et une infobulle. */

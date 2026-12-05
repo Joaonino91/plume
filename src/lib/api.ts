@@ -156,12 +156,20 @@ export const api = {
    * `null` : écran ouvert par l'icône. `canReplace` : Remplacer peut renvoyer le résultat à l'app d'origine.
    */
   takeSharedText: () => invoke<SharedText | null>('take_shared_text'),
+  /** Android : ouvre le menu Partager d'Android avec le résultat. */
+  shareResult: (text: string) => invoke<void>('share_result', { text }),
+  /** Android : couleur des bandes derrière les barres du téléphone (`#RRGGBB` ou `#AARRGGBB`, `null` : transparent). */
+  paintScreen: (color: string | null) => invoke<void>('paint_screen', { color }),
 };
 
-/** Android : texte reçu d'une autre app. */
+/**
+ * Android : texte reçu d'une autre app. `action` : l'entrée touchée dans le menu de sélection
+ * (« Traduire avec Plume », « Corriger avec Plume »), ou `share` pour Partager.
+ */
 export interface SharedText {
   text: string;
   canReplace: boolean;
+  action: 'translate' | 'fix' | 'share';
 }
 
 export function onAi(callback: (event: AiEvent) => void): Promise<UnlistenFn> {

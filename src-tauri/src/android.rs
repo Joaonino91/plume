@@ -1,8 +1,9 @@
 //! Plume sur Android.
 //!
-//! Le texte arrive par le menu qui s'affiche quand on sélectionne un texte (« Plume » à côté de
-//! Copier) ou par Partager. Chacun ouvre un écran de Plume par-dessus l'app d'origine : l'activité
-//! `ProcessTextActivity`, en Kotlin dans `gen/android`. Quand le texte sélectionné est modifiable,
+//! Le texte arrive par le menu qui s'affiche quand on sélectionne un texte (« Traduire avec Plume »
+//! et « Corriger avec Plume » à côté de Copier) ou par Partager. Chacun ouvre un écran de Plume
+//! transparent par-dessus l'app d'origine, où l'interface dessine une carte en bas de l'écran :
+//! l'activité `ProcessTextActivity`, en Kotlin dans `gen/android`. Quand le texte sélectionné est modifiable,
 //! Remplacer renvoie le résultat à l'app d'origine, qui le met à la place de la sélection.
 //! L'icône de Plume ouvre l'activité principale, où l'on colle son texte à la main.
 //!
@@ -64,8 +65,10 @@ pub fn use_keystore() {
 }
 
 /// Crée la fenêtre dans un écran de Plume : le premier ouvert (`None`) ou celui qu'Android vient d'ouvrir.
+/// La page est transparente : sur l'écran ouvert depuis une autre app, l'app d'origine reste visible
+/// autour de la carte. Ailleurs, l'interface peint son propre fond.
 pub fn create_window(app: &AppHandle, activity_id: Option<i32>) -> tauri::Result<WebviewWindow> {
-    let builder = tauri::WebviewWindowBuilder::new(app, MAIN, tauri::WebviewUrl::App("index.html".into()));
+    let builder = tauri::WebviewWindowBuilder::new(app, MAIN, tauri::WebviewUrl::App("index.html".into())).transparent(true);
     match activity_id {
         Some(id) => builder.activity_id(id).build(),
         None => builder.build(),
@@ -162,6 +165,7 @@ pub fn replace(app: &AppHandle, text: String) -> Result<(), ErrorCode> {
 struct Incoming {
     text: String,
     can_replace: bool,
+    action: String,
 }
 
 /// Texte reçu d'une autre app, pour l'interface.
@@ -171,6 +175,9 @@ pub struct SharedText {
     text: String,
     /// Remplacer peut renvoyer le résultat à l'app d'origine. Sinon, l'interface propose seulement Copier.
     can_replace: bool,
+    /// L'entrée touchée : « translate » (Traduire avec Plume), « fix » (Corriger avec Plume) ou
+    /// « share » (Partager, l'onglet choisi dans les réglages).
+    action: &'static str,
 }
 
 /// Le texte reçu par cet écran (menu de sélection ou Partager), une seule fois. Rien si l'écran
@@ -186,7 +193,40 @@ pub async fn take_shared_text(window: WebviewWindow) -> Option<SharedText> {
         return None;
     }
     CAN_REPLACE.store(incoming.can_replace, Ordering::Relaxed);
-    Some(SharedText { text: incoming.text, can_replace: incoming.can_replace })
+    let action = match incoming.action.as_str() {
+        "translate" => "translate",
+        "fix" => "fix",
+        _ => "share",
+    };
+    Some(SharedText { text: incoming.text, can_replace: incoming.can_replace, action })
+}
+
+#[derive(Serialize)]
+struct ColorArgs {
+    color: Option<String>,
+}
+
+/// Couleur des bandes derrière les barres d'Android (heure, navigation), que la page ne couvre pas :
+/// le voile autour de la carte, ou le fond de Plume en plein écran. `None` : transparent.
+#[tauri::command]
+pub async fn paint_screen(window: WebviewWindow, color: Option<String>) {
+    let Some(kotlin) = KOTLIN.get() else {
+        return;
+    };
+    let _ = kotlin
+        .run_mobile_plugin_with_webview_async::<serde_json::Value>(window.as_ref(), "paint", ColorArgs { color })
+        .await;
+}
+
+/// Partager : ouvre le menu Partager d'Android avec le résultat (messagerie, mail, notes…).
+#[tauri::command]
+pub async fn share_result(window: WebviewWindow, text: String) -> Result<(), ErrorCode> {
+    let kotlin = KOTLIN.get().ok_or(ErrorCode::Unknown)?;
+    kotlin
+        .run_mobile_plugin_with_webview_async::<serde_json::Value>(window.as_ref(), "share", TextArgs { text })
+        .await
+        .map(|_| ())
+        .map_err(|_| ErrorCode::Unknown)
 }
 
 /// Pas de zone de notification sur Android.

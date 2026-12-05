@@ -5,7 +5,17 @@ import type { App } from './lib/app';
 import { IS_ANDROID, setLang } from './lib/i18n';
 import { applyAppearance } from './lib/theme';
 import { renderOnboarding } from './views/onboarding';
-import { focusPopup, handleAiEvent, loadCapturedText, renderPopup, updatePopupStatus, updatePopupUpdate } from './views/popup';
+import {
+  focusPopup,
+  handleAiEvent,
+  isSheetOpen,
+  loadCapturedText,
+  openSharedText,
+  prepareSharedText,
+  renderPopup,
+  updatePopupStatus,
+  updatePopupUpdate,
+} from './views/popup';
 import { renderSettings } from './views/settings';
 
 const root = document.getElementById('app') as HTMLElement;
@@ -22,25 +32,47 @@ let shared: SharedText | null = null;
 function applyGlobal(): void {
   setLang(snap.uiLang);
   applyAppearance(snap.settings.theme, snap.settings.accent, snap.settings.backdrop);
-  document.documentElement.dataset.window = snap.windowStyleActive;
+  // Android : toujours plein écran, sans les coins arrondis de la fenêtre de Windows.
+  document.documentElement.dataset.window = IS_ANDROID ? 'native' : snap.windowStyleActive;
   document.documentElement.classList.toggle('android', IS_ANDROID);
+  paintAndroidScreen();
 }
 
 function render(keepScroll = false): void {
   const scroll = keepScroll ? (root.querySelector('[data-scroll]')?.scrollTop ?? 0) : 0;
   const el = view === 'onboarding' ? renderOnboarding(app) : view === 'settings' ? renderSettings(app) : renderPopup(app);
+  // Android : la carte en bas de l'écran laisse voir l'app d'origine (page transparente, voir main.css).
+  document.documentElement.classList.toggle('sheet-open', view === 'popup' && isSheetOpen());
   root.replaceChildren(el);
   const area = root.querySelector('[data-scroll]');
   if (area) area.scrollTop = scroll;
   if (view === 'popup') focusPopup();
+  paintAndroidScreen();
 }
 
-/** Android : le texte reçu du menu de sélection ou de Partager va dans la popup, puis Plume le traite. */
+/** Le voile autour de la carte : noir à 32 %, comme `.sheet-scrim` dans main.css (#AARRGGBB d'Android). */
+const SHEET_SCRIM = '#52000000';
+let paintedColor: string | null = null;
+
+/**
+ * Android : les bandes derrière les barres du téléphone (heure, navigation) sont hors de la page.
+ * Autour de la carte, elles prennent le voile ; ailleurs, le fond de Plume.
+ */
+function paintAndroidScreen(): void {
+  if (!IS_ANDROID) return;
+  const sheet = view === 'popup' && isSheetOpen();
+  const color = sheet ? SHEET_SCRIM : getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || null;
+  if (color === paintedColor) return;
+  paintedColor = color;
+  void api.paintScreen(color).catch(() => undefined);
+}
+
+/** Android : le texte reçu du menu de sélection ou de Partager s'ouvre dans la carte, puis Plume le traite. */
 function deliverShared(): void {
   if (!shared || view !== 'popup' || !snap.key.saved) return;
-  const { text, canReplace } = shared;
+  const received = shared;
   shared = null;
-  loadCapturedText(app, text, canReplace);
+  openSharedText(app, received);
 }
 
 const app: App = {
@@ -103,13 +135,15 @@ function installKeyboard(): void {
 async function boot(): Promise<void> {
   snap = await api.getAppState();
   view = snap.key.saved ? snap.view : 'onboarding';
+  // Android : le texte reçu d'une autre app est lu avant le premier affichage, pour que la carte
+  // s'affiche d'emblée. Il part à l'IA plus bas, une fois Plume prêt à recevoir sa réponse.
+  if (IS_ANDROID) {
+    shared = await api.takeSharedText().catch(() => null);
+    if (shared && view === 'popup') prepareSharedText(app, shared);
+  }
   applyGlobal();
   render();
   installKeyboard();
-  if (IS_ANDROID) {
-    shared = await api.takeSharedText().catch(() => null);
-    deliverShared();
-  }
 
   await onView(async (next) => {
     snap = await api.getAppState();
@@ -147,6 +181,8 @@ async function boot(): Promise<void> {
   });
   // Réponse de l'IA au fil de l'eau.
   await onAi((event) => handleAiEvent(app, event));
+  // Android : le texte reçu d'une autre app part à l'IA, maintenant que Plume peut recevoir sa réponse.
+  deliverShared();
 }
 
 /**

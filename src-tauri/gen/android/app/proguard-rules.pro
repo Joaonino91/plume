@@ -25,3 +25,4 @@
 -keepattributes RuntimeVisibleAnnotations
 -keep class io.github.joaonino91.plume.PlumePlugin { *; }
 -keep class io.github.joaonino91.plume.TextArgs { *; }
+-keep class io.github.joaonino91.plume.ColorArgs { *; }

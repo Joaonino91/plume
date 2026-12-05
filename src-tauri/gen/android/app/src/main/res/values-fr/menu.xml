@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Même texte que menu.translate et menu.fix dans src/i18n/fr.json. -->
+<resources>
+    <string name="menu_translate">Traduire avec Plume</string>
+    <string name="menu_fix">Corriger avec Plume</string>
+</resources>

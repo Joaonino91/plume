@@ -172,6 +172,10 @@ pub fn run() {
             commands::open_update_page,
             #[cfg(target_os = "android")]
             android::take_shared_text,
+            #[cfg(target_os = "android")]
+            android::share_result,
+            #[cfg(target_os = "android")]
+            android::paint_screen,
         ])
         .build(tauri::generate_context!())
         .expect("Plume n'a pas pu démarrer")
