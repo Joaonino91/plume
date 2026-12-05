@@ -121,8 +121,14 @@ mod tests {
 
     #[test]
     fn le_raccourci_suit_la_langue() {
-        assert_eq!(t("fr", "tray.tooltipActive"), "Plume : Ctrl + C + C actif");
-        assert!(t("de", "tray.tooltipActive").contains("Strg + C + C"));
+        if cfg!(target_os = "macos") {
+            // Sur Mac, les clés en `.mac` passent devant : ⌘ + C + C dans toutes les langues.
+            assert_eq!(t("fr", "tray.tooltipActive"), "Plume : ⌘ + C + C actif");
+            assert!(t("de", "tray.tooltipActive").contains("⌘ + C + C"));
+        } else {
+            assert_eq!(t("fr", "tray.tooltipActive"), "Plume : Ctrl + C + C actif");
+            assert!(t("de", "tray.tooltipActive").contains("Strg + C + C"));
+        }
     }
 
     #[test]
