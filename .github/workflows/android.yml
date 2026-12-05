@@ -1,0 +1,84 @@
+# Fabrique une version de test de Plume pour Android (APK pour téléphones ARM 64 bits, Android 7 et plus).
+# Rien n'est publié : l'APK reste 14 jours dans les « artifacts » de l'exécution, puis disparaît.
+name: Android
+
+on:
+  push:
+    branches: [android]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: APK de test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # Le SDK et le NDK d'Android sont déjà installés sur les machines Ubuntu de GitHub.
+      - name: Trouver le NDK d'Android
+        run: |
+          test -n "$ANDROID_NDK_LATEST_HOME"
+          echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: android
+
+      - name: Installer les dépendances de l'interface
+        run: npm ci
+
+      # Android charge le cœur Rust comme une bibliothèque (.so). On ne l'ajoute que pour Android,
+      # pour que la compilation de Windows et de macOS reste exactement la même.
+      - name: Cœur Rust en bibliothèque pour Android
+        run: |
+          sed -i 's|^path = "src/lib.rs"$|&\ncrate-type = ["cdylib", "rlib"]|' src-tauri/Cargo.toml
+          grep -q '^crate-type = \["cdylib", "rlib"\]$' src-tauri/Cargo.toml
+
+      # Le projet Android (src-tauri/gen/android) est versionné. S'il manque encore, Tauri le génère
+      # et on le garde en artifact, pour l'ajouter au dépôt.
+      - name: Générer le projet Android (s'il manque)
+        id: init
+        if: hashFiles('src-tauri/gen/android/build.gradle.kts') == ''
+        run: npx tauri android init --ci
+
+      - name: Garder le projet Android généré
+        if: steps.init.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: projet-android
+          path: src-tauri/gen/android
+          include-hidden-files: true
+          retention-days: 14
+
+      - name: Compiler l'APK
+        run: npx tauri android build --apk --target aarch64 --debug --ci
+
+      - name: Garder l'APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: Plume_android
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14

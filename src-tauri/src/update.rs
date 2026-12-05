@@ -4,6 +4,7 @@
 //! Plume ne télécharge et n'installe rien tout seul : il signale la nouvelle version, et l'utilisateur
 //! va chercher l'installateur sur la page de la release.
 //! Le réglage « Me prévenir quand une nouvelle version de Plume sort » (activé par défaut) arrête tout.
+//! Sur Android, rien pour l'instant : aucun APK n'est publié, Plume signalerait l'installateur Windows.
 
 use std::time::Duration;
 
@@ -86,6 +87,9 @@ async fn fetch(http: &Client, current: &str) -> Result<Option<String>, ErrorCode
 /// Cherche une nouvelle version et prévient l'interface et la zone de notification si ça change.
 /// Renvoie la nouvelle version, ou rien si Plume est à jour.
 pub async fn check(app: &AppHandle) -> Result<Option<String>, ErrorCode> {
+    if cfg!(target_os = "android") {
+        return Ok(None);
+    }
     let (http, current) = {
         let state = app.state::<AppState>();
         (state.http.clone(), app.package_info().version.to_string())
@@ -116,6 +120,9 @@ pub fn check_soon(app: &AppHandle) {
 
 /// Lance la recherche en arrière-plan : une minute après le démarrage, puis une fois par jour au plus.
 pub fn start(app: &AppHandle) {
+    if cfg!(target_os = "android") {
+        return;
+    }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(FIRST_CHECK_DELAY).await;

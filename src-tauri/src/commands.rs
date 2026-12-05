@@ -5,7 +5,11 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
+#[cfg(desktop)]
 use tauri_plugin_autostart::ManagerExt;
+// Android : un lanceur qui ne fait rien, Plume ne se lance pas au démarrage du téléphone.
+#[cfg(target_os = "android")]
+use crate::android::AutostartExt as ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::{
