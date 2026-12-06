@@ -11,7 +11,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Joaonino91/plume/releases/latest"><b>Download Plume</b></a>
+  <b>New in 1.2.0: Plume is now on Mac and Android.</b>
+</p>
+
+<p align="center">
+  <b>Download Plume</b> for
+  <a href="#install"><b>Windows</b></a>,
+  <a href="#on-a-mac"><b>Mac</b></a> or
+  <a href="#on-android"><b>Android</b></a>
   &nbsp;·&nbsp;
   <a href="https://plumetext.com/#try"><b>Try it online</b></a>
   &nbsp;·&nbsp;
