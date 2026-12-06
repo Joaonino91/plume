@@ -26,15 +26,20 @@ function cubic(p0, p1, p2, p3, n = 24) {
   return pts;
 }
 
-// M50 92 L28 44 C26 39 27 32 32 27 L40 18 C45 13 55 13 60 18 L68 27 C73 32 74 39 72 44 Z
-// tip : bout de la plume (92 dans le dessin d'origine).
-function featherLocal(tip = 92) {
-  const pts = [[50, tip], [28, 44]];
+// M50 100 C47 80 34.6 60.8 28 44 C26 39 27 32 32 27 L40 18 C45 13 55 13 60 18 L68 27 C73 32 74 39 72 44
+// C65.4 60.8 53 80 50 100 Z
+// tip : bout de la plume (100 dans le dessin d'origine). Les côtés partent des épaules (28,44) et (72,44)
+// dans la direction du bout, puis se creusent pour finir en pointe fine.
+function featherLocal(tip = 100) {
+  const k = 0.3;
+  const pts = [[50, tip]];
+  pts.push(...cubic([50, tip], [47, tip - 20], [28 + 22 * k, 44 + (tip - 44) * k], [28, 44]));
   pts.push(...cubic([28, 44], [26, 39], [27, 32], [32, 27]));
   pts.push([40, 18]);
   pts.push(...cubic([40, 18], [45, 13], [55, 13], [60, 18]));
   pts.push([68, 27]);
   pts.push(...cubic([68, 27], [73, 32], [74, 39], [72, 44]));
+  pts.push(...cubic([72, 44], [72 - 22 * k, 44 + (tip - 44) * k], [53, tip - 20], [50, tip]).slice(0, -1));
   return pts;
 }
 
@@ -48,14 +53,14 @@ function featherWorld(s, dx = 0, dy = 0, tip = 92) {
   });
 }
 
-function slitWorld(s, dx = 0, dy = 0, tip = 92) {
-  // Trait jaune de (50,54) à (50,88), épaisseur 5, et rond de rayon 6,5 en (50,50)
+function slitWorld(s, dx = 0, dy = 0, tip = 100) {
+  // Fente jaune de (50,54) à (50, tip - 1), large de 5 en haut et de 0,6 au bout, et rond de rayon 6,5 en (50,50)
   const a = Math.PI / 4, c = Math.cos(a), sn = Math.sin(a);
   const tr = ([x, y]) => {
     const lx = (x - 50) * s, ly = (y - 55) * s;
     return [(lx * c - ly * sn + 50 + dx) * 10, (lx * sn + ly * c + 50 + dy) * 10];
   };
-  return { a: tr([50, 54]), b: tr([50, tip - 4]), w: 2.5 * s * 10, dot: tr([50, 50]), r: 6.5 * s * 10 };
+  return { a: tr([50, 54]), b: tr([50, tip - 1]), w0: 2.5 * s * 10, w1: 0.3 * s * 10, dot: tr([50, 50]), r: 6.5 * s * 10 };
 }
 
 function inPoly(pts, x, y) {
@@ -67,10 +72,21 @@ function inPoly(pts, x, y) {
   return inside;
 }
 
-function distSeg(x, y, [ax, ay], [bx, by]) {
+// Position t (0 à 1) du point le plus proche sur le segment, et distance à ce point
+function segT(x, y, [ax, ay], [bx, by]) {
   const dx = bx - ax, dy = by - ay;
   const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
-  return Math.hypot(x - (ax + t * dx), y - (ay + t * dy));
+  return [t, Math.hypot(x - (ax + t * dx), y - (ay + t * dy))];
+}
+
+function distSeg(x, y, a, b) {
+  return segT(x, y, a, b)[1];
+}
+
+// Dans la fente, qui s'affine du haut (w0) jusqu'au bout (w1)
+function inSlit(slit, x, y) {
+  const [t, d] = segT(x, y, slit.a, slit.b);
+  return d <= slit.w0 + (slit.w1 - slit.w0) * t;
 }
 
 function inHex(x, y) {
@@ -100,7 +116,7 @@ function render(size, variant) {
           let col = YELLOW;
           if (inPoly(feather, x, y)) {
             col = INK;
-            if (slit && (distSeg(x, y, slit.a, slit.b) <= slit.w || Math.hypot(x - slit.dot[0], y - slit.dot[1]) <= slit.r)) col = YELLOW;
+            if (slit && (inSlit(slit, x, y) || Math.hypot(x - slit.dot[0], y - slit.dot[1]) <= slit.r)) col = YELLOW;
           }
           r += col[0]; g += col[1]; b += col[2]; a += 1;
         }
@@ -151,11 +167,12 @@ function png(size, rgba) {
   ]);
 }
 
-// Plume plus grosse dans l'hexagone (0,8 au lieu de 0,56). La fente et le rond disparaissent à 16 px,
+// Plume plus grosse dans l'hexagone (0,78 au lieu de 0,56). La fente et le rond disparaissent à 16 px,
 // où ils ne font qu'une tache, et restent à partir de 20 px, où ils font reconnaître la plume.
 // La plume est décalée vers le bas à gauche (dx, dy) pour que sa masse, qui est surtout dans sa partie ronde,
-// paraisse au centre de l'hexagone, et son bout est un peu allongé (tip) pour mieux se voir à gauche.
-const ICONE = (size) => ({ scale: 0.8, dx: -3.5, dy: 3.5, tip: 95, slit: size >= 20 });
+// paraisse au centre de l'hexagone. Son bout est un peu plus court (tip) que dans le grand dessin,
+// pour laisser de la marge avec le bord de l'hexagone.
+const ICONE = (size) => ({ scale: 0.78, dx: -2.5, dy: 2.5, tip: 98, slit: size >= 20 });
 const SIZES = [16, 20, 24, 28, 32, 40, 48];
 
 for (const size of SIZES) {
