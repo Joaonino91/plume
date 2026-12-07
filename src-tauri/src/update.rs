@@ -4,7 +4,9 @@
 //! Plume ne télécharge et n'installe rien tout seul : il signale la nouvelle version, et l'utilisateur
 //! va chercher l'installateur sur la page de la release.
 //! Le réglage « Me prévenir quand une nouvelle version de Plume sort » (activé par défaut) arrête tout.
-//! Sur Mac, rien pour l'instant : sans version Mac publiée, Plume signalerait l'installateur Windows.
+//!
+//! Sur Mac, une version n'est signalée que si sa release contient le .dmg, et « Télécharger »
+//! télécharge ce .dmg.
 //!
 //! Sur Android, trois différences. Android ferme Plume dès qu'on ne s'en sert plus : la première
 //! recherche part quelques secondes après l'ouverture, et Plume note la date et le résultat de la
@@ -32,6 +34,10 @@ const RELEASE_PAGE: &str = "https://github.com/Joaonino91/plume/releases/latest"
 /// Le navigateur du téléphone le télécharge, puis l'utilisateur l'installe par-dessus l'ancienne version.
 const ANDROID_APK: &str = "Plume_android.apk";
 const ANDROID_APK_URL: &str = "https://github.com/Joaonino91/plume/releases/latest/download/Plume_android.apk";
+/// Mac : nom du .dmg dans chaque release, et lien ouvert par « Télécharger » (adresse fixe).
+/// Le navigateur le télécharge, puis l'utilisateur remplace Plume dans Applications.
+const MAC_DMG: &str = "Plume_mac.dmg";
+const MAC_DMG_URL: &str = "https://github.com/Joaonino91/plume/releases/latest/download/Plume_mac.dmg";
 /// Android : Plume retient sa dernière recherche, puisque l'app ne reste pas ouverte des jours.
 const REMEMBER: bool = cfg!(target_os = "android");
 /// Première recherche une minute après le démarrage : ça ne le ralentit pas, et à l'ouverture de
@@ -53,7 +59,7 @@ struct Release {
     draft: bool,
     #[serde(default)]
     prerelease: bool,
-    /// Les fichiers de la release (seul leur nom sert, sur Android).
+    /// Les fichiers de la release (seul leur nom sert, sur Mac et Android).
     #[serde(default)]
     assets: Vec<Asset>,
 }
@@ -78,9 +84,16 @@ fn newer_version(latest_tag: &str, current: &str) -> Option<String> {
     (latest > current).then(|| format!("{}.{}.{}", latest.0, latest.1, latest.2))
 }
 
-/// Le fichier dont la release a besoin pour être signalée : l'APK sur Android, rien ailleurs.
+/// Le fichier dont la release a besoin pour être signalée : l'APK sur Android, le .dmg sur Mac,
+/// rien sur Windows.
 fn needed_file() -> Option<&'static str> {
-    cfg!(target_os = "android").then_some(ANDROID_APK)
+    if cfg!(target_os = "android") {
+        Some(ANDROID_APK)
+    } else if cfg!(target_os = "macos") {
+        Some(MAC_DMG)
+    } else {
+        None
+    }
 }
 
 /// Ce que dit la réponse de GitHub : la nouvelle version, ou rien si Plume est à jour.
@@ -121,9 +134,6 @@ async fn fetch(http: &Client, current: &str) -> Result<Option<String>, ErrorCode
 /// Cherche une nouvelle version et prévient l'interface et la zone de notification si ça change.
 /// Renvoie la nouvelle version, ou rien si Plume est à jour.
 pub async fn check(app: &AppHandle) -> Result<Option<String>, ErrorCode> {
-    if cfg!(target_os = "macos") {
-        return Ok(None);
-    }
     let (http, current) = {
         let state = app.state::<AppState>();
         (state.http.clone(), app.package_info().version.to_string())
@@ -158,9 +168,6 @@ pub fn check_soon(app: &AppHandle) {
 /// Lance la recherche en arrière-plan : une minute après le démarrage, puis une fois par jour au plus.
 /// Sur Android, reprend d'abord la dernière recherche : le bandeau s'affiche tout de suite.
 pub fn start(app: &AppHandle) {
-    if cfg!(target_os = "macos") {
-        return;
-    }
     if REMEMBER {
         restore(app);
     }
@@ -182,9 +189,16 @@ pub fn start(app: &AppHandle) {
     });
 }
 
-/// Ouvre dans le navigateur la page de la dernière version de Plume. Sur Android, télécharge son APK.
+/// Ouvre dans le navigateur la page de la dernière version de Plume. Sur Android, télécharge son APK,
+/// et sur Mac son .dmg.
 pub fn open_page(app: &AppHandle) -> Result<(), ErrorCode> {
-    let url = if cfg!(target_os = "android") { ANDROID_APK_URL } else { RELEASE_PAGE };
+    let url = if cfg!(target_os = "android") {
+        ANDROID_APK_URL
+    } else if cfg!(target_os = "macos") {
+        MAC_DMG_URL
+    } else {
+        RELEASE_PAGE
+    };
     app.opener()
         .open_url(url, None::<&str>)
         .map_err(|_| ErrorCode::Unknown)
@@ -290,8 +304,30 @@ mod tests {
         let both: Release = serde_json::from_str(json).unwrap();
         assert_eq!(read_release(&both, "1.2.0", Some(ANDROID_APK)), Some("9.0.0".into()));
         assert_eq!(read_release(&both, "9.0.0", Some(ANDROID_APK)), None);
-        // Hors Android, aucun fichier exigé : rien ne change pour Windows.
-        assert_eq!(needed_file(), if cfg!(target_os = "android") { Some(ANDROID_APK) } else { None });
+    }
+
+    #[test]
+    fn mac_seulement_une_release_avec_le_dmg() {
+        let json = r#"{ "tag_name": "v9.0.0", "assets": [{ "name": "Plume_x64-setup.exe" }, { "name": "Plume_android.apk" }] }"#;
+        let without_mac: Release = serde_json::from_str(json).unwrap();
+        assert_eq!(read_release(&without_mac, "1.2.0", Some(MAC_DMG)), None);
+        let json = r#"{ "tag_name": "v9.0.0", "assets": [{ "name": "Plume_x64-setup.exe" }, { "name": "Plume_mac.dmg" }] }"#;
+        let with_mac: Release = serde_json::from_str(json).unwrap();
+        assert_eq!(read_release(&with_mac, "1.2.0", Some(MAC_DMG)), Some("9.0.0".into()));
+        assert_eq!(read_release(&with_mac, "9.0.0", Some(MAC_DMG)), None);
+    }
+
+    #[test]
+    fn fichier_exige_selon_le_systeme() {
+        // Windows n'exige aucun fichier : rien ne change pour lui.
+        let expected = if cfg!(target_os = "android") {
+            Some(ANDROID_APK)
+        } else if cfg!(target_os = "macos") {
+            Some(MAC_DMG)
+        } else {
+            None
+        };
+        assert_eq!(needed_file(), expected);
     }
 
     #[test]
@@ -320,5 +356,6 @@ mod tests {
         assert!(LATEST_RELEASE_API.starts_with("https://api.github.com/repos/Joaonino91/plume/"));
         assert!(RELEASE_PAGE.starts_with("https://github.com/Joaonino91/plume/"));
         assert_eq!(ANDROID_APK_URL, format!("https://github.com/Joaonino91/plume/releases/latest/download/{ANDROID_APK}"));
+        assert_eq!(MAC_DMG_URL, format!("https://github.com/Joaonino91/plume/releases/latest/download/{MAC_DMG}"));
     }
 }

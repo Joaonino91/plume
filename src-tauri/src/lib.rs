@@ -134,11 +134,19 @@ pub fn run() {
                 std::env::remove_var(RESTART_ENV);
             }
             let has_key = app.state::<AppState>().key_status().saved;
+            // Mac : une autorisation manque. macOS vient de quitter et rouvrir Plume après
+            // « Surveillance de l'entrée », ou une nouvelle version les a perdues. Plume rouvre
+            // ses réglages, où elles sont en haut, pour donner l'autre.
+            #[cfg(target_os = "macos")]
+            let missing_permission =
+                !(hotkey::macos::input_monitoring_granted() && hotkey::macos::accessibility_granted());
+            #[cfg(not(target_os = "macos"))]
+            let missing_permission = false;
             if !has_key {
                 // Sans clé valide, l'écran de premier lancement s'affiche et rien d'autre n'est accessible.
                 window::show(handle, View::Onboarding);
-            } else if restarted {
-                // Redémarrage depuis les réglages : on y revient, pour voir le nouveau style.
+            } else if restarted || (missing_permission && !at_login) {
+                // Redémarrage depuis les réglages (nouveau style), ou autorisation de macOS à donner.
                 window::show(handle, View::Settings);
             } else if !at_login {
                 window::show(handle, View::Popup);

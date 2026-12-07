@@ -18,7 +18,7 @@ import {
 } from '../lib/api';
 import type { App } from '../lib/app';
 import { h, icon, iconButton, ICONS, spacer } from '../lib/dom';
-import { IS_ANDROID, IS_MAC, LANGUAGES, t } from '../lib/i18n';
+import { IS_ANDROID, LANGUAGES, t } from '../lib/i18n';
 import { openWhatsNew } from './whats-new';
 import { permissionsCard } from './permissions';
 
@@ -501,7 +501,7 @@ function shortcutsSection(app: App): HTMLElement {
 
 // Mises à jour : Plume regarde une fois par jour si une nouvelle version est publiée (activé par défaut).
 // Il n'installe rien tout seul : « Télécharger » ouvre la page de la nouvelle version (sur Android,
-// télécharge l'APK).
+// télécharge l'APK, et sur Mac le .dmg).
 function updateSection(app: App): HTMLElement {
   const [msg, setMsg] = message();
   const download = h('button', { type: 'button', class: 'btn btn-small', hidden: true, onclick: () => void api.openUpdatePage() }, icon(ICONS.external), t('settings.update.download'));
@@ -534,8 +534,6 @@ function updateSection(app: App): HTMLElement {
     });
   });
 
-  // Sur Mac, pas de recherche de mises à jour pour l'instant (update.rs) : seulement « Quoi de neuf ».
-  if (IS_MAC) return section(t('settings.update.title'), whatsNew);
   return section(
     t('settings.update.title'),
     checkbox(t('settings.update.auto'), app.snap.settings.checkUpdates, (checkUpdates) => void app.update({ checkUpdates })),
