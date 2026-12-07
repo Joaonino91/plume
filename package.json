@@ -1,7 +1,7 @@
 {
   "name": "plume",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.2.5",
   "description": "Plume : traduis et corrige n'importe quel texte, dans n'importe quelle app.",
   "author": "Joaonino91",
   "license": "MIT",

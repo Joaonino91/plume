@@ -526,15 +526,22 @@ export function updatePopupUpdate(app: App, root: ParentNode = document): void {
 /**
  * « Quoi de neuf » : après une mise à jour, une carte par-dessus la popup, jusqu'au clic sur OK.
  * Rien après une nouvelle installation (le premier lancement note la version installée).
- * Les versions précédentes restent repliées sous la liste (voir `whats-new.ts`).
+ * Les versions précédentes restent repliées sous la liste, et une deuxième carte peut annoncer la suite
+ * (voir `whats-new.ts`).
  */
 function showWhatsNew(app: App, view: HTMLElement): void {
   const { settings, version } = app.snap;
   if (!settings.onboardingDone || settings.lastSeenVersion === version) return;
-  openWhatsNew(view, version, false, () => {
-    void app.update({ lastSeenVersion: version });
-    focusPopup();
-  });
+  openWhatsNew(
+    view,
+    version,
+    false,
+    () => {
+      void app.update({ lastSeenVersion: version });
+      focusPopup();
+    },
+    true,
+  );
 }
 
 /**

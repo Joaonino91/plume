@@ -5,6 +5,7 @@ import type { App } from '../lib/app';
 import { h, icon, iconButton, ICONS, spacer } from '../lib/dom';
 import { IS_ANDROID, t } from '../lib/i18n';
 import { permissionsCard } from './permissions';
+import { hasTeaser, openTeaser } from './whats-new';
 
 export function renderOnboarding(app: App): HTMLElement {
   const view = h('div', { class: 'view onboarding' });
@@ -148,7 +149,9 @@ export function renderOnboarding(app: App): HTMLElement {
       }
       try {
         app.setSnapshot(await api.finishOnboarding());
-        app.go('popup');
+        // La carte qui annonce la suite, si la version en a une : les nouveaux venus la voient aussi.
+        if (hasTeaser(app.snap.version)) openTeaser(view, () => app.go('popup'));
+        else app.go('popup');
       } catch (error) {
         done.disabled = false;
         message.dataset.kind = 'error';

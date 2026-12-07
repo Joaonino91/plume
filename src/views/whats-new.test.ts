@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import reference from '../i18n/fr.json';
-import { CHANGELOG, newsKeys } from './whats-new';
+import { CHANGELOG, newsKeys, TEASER_ITEMS } from './whats-new';
 
 const version = (text: string) => text.split('.').map(Number);
 
@@ -10,6 +10,12 @@ describe('« Quoi de neuf »', () => {
     for (const entry of CHANGELOG) {
       expect(entry.items, entry.version).toBeGreaterThan(0);
       for (const key of newsKeys(entry.version, entry.items)) expect(reference, key).toHaveProperty([key]);
+    }
+  });
+
+  it('la carte qui annonce la suite a tous ses textes', () => {
+    for (const key of ['whatsNew.next', 'teaser.kicker', 'teaser.title', 'teaser.intro', 'teaser.ok', ...TEASER_ITEMS]) {
+      expect(reference, key).toHaveProperty([key]);
     }
   });
 

@@ -519,6 +519,43 @@ option {
 .whats-new .btn {
   align-self: flex-end;
 }
+/* La carte qui annonce la suite (après « Quoi de neuf », et à la fin du premier lancement) */
+.whats-new.teaser {
+  align-items: center;
+  gap: 12px;
+  padding: 26px 24px 20px;
+  text-align: center;
+}
+.whats-new.teaser img {
+  flex: none;
+}
+.whats-new.teaser p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.whats-new.teaser .teaser-kicker {
+  margin-bottom: -10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.whats-new.teaser h2 {
+  font-size: 22px;
+}
+.whats-new.teaser .checks {
+  align-self: stretch;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-zone);
+  background: var(--panel);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+.whats-new.teaser .btn {
+  align-self: stretch;
+}
 /* Les versions précédentes, repliées sous les nouveautés de la version installée */
 .whats-new-earlier {
   padding-top: 12px;
