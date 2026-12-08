@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import reference from '../i18n/fr.json';
-import { CHANGELOG, newsKeys, TEASER_ITEMS } from './whats-new';
+import { CHANGELOG, compareVersions, newsKeys, TEASER_ITEMS, teaserSeen } from './whats-new';
 
 const version = (text: string) => text.split('.').map(Number);
 
@@ -31,6 +31,17 @@ describe('« Quoi de neuf »', () => {
   it('la version de l\'app est la première de la liste', async () => {
     const { default: pkg } = await import('../../package.json');
     expect(CHANGELOG[0].version).toBe(pkg.version);
+  });
+
+  it('la carte qui annonce la suite ne revient pas pour qui l\'a déjà vue', () => {
+    // Depuis la 1.2.5 (qui l'avait montrée) : rien. Depuis la 1.2.0 : la carte s'affiche.
+    expect(teaserSeen('1.2.5')).toBe(true);
+    expect(teaserSeen('1.2.6')).toBe(true);
+    expect(teaserSeen('1.2.0')).toBe(false);
+    expect(teaserSeen('1.1.2')).toBe(false);
+    expect(teaserSeen('')).toBe(false);
+    expect(compareVersions('1.10.0', '1.9.9')).toBeGreaterThan(0);
+    expect(compareVersions('1.2.6', '1.2.6')).toBe(0);
   });
 
   it('les versions vont de la plus récente à la plus ancienne', () => {

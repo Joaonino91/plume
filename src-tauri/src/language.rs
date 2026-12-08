@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use reqwest::Client;
 
-use crate::{ai, providers::Provider, settings::TRANSLATE_TARGETS};
+use crate::{ai, prompts, providers::Provider, settings::TRANSLATE_TARGETS};
 
 /// Des mots très courants, propres à chaque langue. Repris tels quels de l'essai du site.
 const COMMON_WORDS: [(&str, &str); 8] = [
@@ -160,7 +160,7 @@ async fn name_with_ai(http: &Client, provider: &Provider, key: &str, model: Stri
     let sample: String = text.trim().chars().take(NAME_SAMPLE_CHARS).collect();
     let req = ai::Request {
         system: NAME_PROMPT.to_string(),
-        user: format!("<texte>\n{sample}\n</texte>"),
+        user: format!("<texte>\n{}\n</texte>", prompts::fence(&sample)),
         model,
         max_tokens: NAME_MAX_TOKENS,
         effort: "low",

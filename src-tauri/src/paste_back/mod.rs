@@ -1,7 +1,8 @@
 //! Copier et Remplacer.
 //!
 //! Remplacer : mettre le résultat dans le presse-papiers, cacher Plume, redonner le premier plan
-//! à l'app d'origine (retenue au Ctrl + C + C), puis lui envoyer Ctrl + V. En option, remettre
+//! à l'app d'origine (retenue au Ctrl + C + C), puis lui envoyer Ctrl + V, seulement si elle est
+//! bien revenue au premier plan (sinon rien n'est collé et Plume le dit). En option, remettre
 //! ensuite l'ancien contenu du presse-papiers, sans encombrer l'historique de Windows (Win + V).
 //!
 //! Ce qui est propre à Windows est dans `windows.rs`. Copier et Remplacer ne déclenchent jamais
@@ -83,6 +84,7 @@ fn platform_copy(text: &str) -> Result<(), ErrorCode> {
 #[cfg(windows)]
 fn platform_replace(app: &AppHandle, state: &AppState, text: String) -> Result<(), ErrorCode> {
     use crate::hotkey::windows as keys;
+    use tauri::Emitter;
 
     let text = to_crlf(&text);
     let target = state
@@ -108,12 +110,25 @@ fn platform_replace(app: &AppHandle, state: &AppState, text: String) -> Result<(
     crate::window::hide(app);
 
     // La suite prend un peu moins d'une seconde : elle ne doit pas bloquer l'interface.
+    let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(BEFORE_FOCUS);
         keys::bring_to_front(target);
         std::thread::sleep(BEFORE_PASTE);
+        // Windows refuse parfois le premier plan : on réessaie une fois.
+        if !keys::is_foreground(target) {
+            keys::bring_to_front(target);
+            std::thread::sleep(BEFORE_PASTE);
+        }
         // Si l'utilisateur tient encore une touche (Ctrl, Shift…), l'app recevrait un autre raccourci.
         keys::wait_modifiers_released();
+        // Jamais de Ctrl + V dans une autre fenêtre que celle d'origine : le résultat reste dans le
+        // presse-papiers (l'ancien contenu n'est pas remis) et Plume revient le dire.
+        if !keys::is_foreground(target) {
+            crate::window::show(&app, crate::window::View::Popup);
+            let _ = app.emit_to(crate::window::MAIN, "plume://replace-failed", ());
+            return;
+        }
         keys::send_ctrl_v();
         if let Some(previous) = previous {
             std::thread::sleep(BEFORE_RESTORE);
@@ -139,6 +154,7 @@ fn platform_copy(text: &str) -> Result<(), ErrorCode> {
 #[cfg(target_os = "macos")]
 fn platform_replace(app: &AppHandle, state: &AppState, text: String) -> Result<(), ErrorCode> {
     use crate::hotkey::macos as keys;
+    use tauri::Emitter;
 
     let target = state
         .source_window()
@@ -160,11 +176,24 @@ fn platform_replace(app: &AppHandle, state: &AppState, text: String) -> Result<(
     let written = keys::clipboard_sequence();
     crate::window::hide(app);
 
+    let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(BEFORE_FOCUS);
         keys::bring_to_front(target);
         std::thread::sleep(BEFORE_PASTE);
+        // macOS peut refuser le premier plan (une autre app a pris la main) : on réessaie une fois.
+        if !keys::is_foreground(target) {
+            keys::bring_to_front(target);
+            std::thread::sleep(BEFORE_PASTE);
+        }
         keys::wait_modifiers_released();
+        // Jamais de ⌘ + V dans une autre app que celle d'origine : le résultat reste dans le
+        // presse-papiers (l'ancien contenu n'est pas remis) et Plume revient le dire.
+        if !keys::is_foreground(target) {
+            crate::window::show(&app, crate::window::View::Popup);
+            let _ = app.emit_to(crate::window::MAIN, "plume://replace-failed", ());
+            return;
+        }
         keys::send_ctrl_v();
         if let Some(previous) = previous {
             std::thread::sleep(BEFORE_RESTORE);

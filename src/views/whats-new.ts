@@ -11,6 +11,7 @@ import { t } from '../lib/i18n';
  * `teaser` : après la mise à jour vers cette version, une deuxième carte annonce la suite (clés `teaser.*`).
  */
 export const CHANGELOG: readonly { version: string; items: number; teaser?: boolean }[] = [
+  { version: '1.2.6', items: 1, teaser: true },
   { version: '1.2.5', items: 2, teaser: true },
   { version: '1.2.0', items: 2 },
   { version: '1.1.2', items: 3 },
@@ -29,6 +30,24 @@ export function newsKeys(version: string, items: number): string[] {
 /** La version installée a une carte qui annonce la suite (montrée aussi à la fin du premier lancement). */
 export function hasTeaser(current: string): boolean {
   return CHANGELOG.some((entry) => entry.version === current && entry.teaser);
+}
+
+/** Compare deux numéros de version : négatif si `a` est plus ancien que `b`, 0 s'ils sont égaux. */
+export function compareVersions(a: string, b: string): number {
+  const [x, y] = [a, b].map((v) => v.split('.').map((n) => Number(n) || 0));
+  for (let i = 0; i < 3; i++) {
+    const diff = (x[i] ?? 0) - (y[i] ?? 0);
+    if (diff) return diff;
+  }
+  return 0;
+}
+
+/**
+ * La carte qui annonce la suite a déjà été montrée : la dernière version vue (`lastSeen`) en avait
+ * une, ou en suivait une. Après une mise à jour de la 1.2.5 vers la 1.2.6, elle ne revient pas.
+ */
+export function teaserSeen(lastSeen: string): boolean {
+  return CHANGELOG.some((entry) => entry.teaser && compareVersions(lastSeen, entry.version) >= 0);
 }
 
 function newsList(version: string, items: number): HTMLElement {

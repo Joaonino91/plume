@@ -1,27 +1,34 @@
 # Vérifie chaque envoi : types TypeScript, tests de l'interface (Vitest) et tests du cœur Rust.
+# Cherche aussi les failles connues dans les bibliothèques Rust (base RustSec), à chaque envoi et
+# chaque lundi, pour qu'un nouvel avis se voie même quand personne ne touche au code.
+# Les actions sont figées par leur empreinte (commit), pas par une étiquette qui pourrait être déplacée.
 name: Tests
 
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '0 6 * * 1'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
   tests:
     name: Interface et cœur Rust
+    # Le lundi, seules les dépendances sont revérifiées : le code n'a pas changé.
+    if: github.event_name != 'schedule'
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
           cache: npm
@@ -36,12 +43,35 @@ jobs:
       - name: Compiler l'interface
         run: npm run build
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
 
       - name: Tests du cœur Rust
         working-directory: src-tauri
         run: cargo test --locked
+
+  audit:
+    name: Failles connues dans les dépendances Rust (cargo audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      # Garde cargo-audit d'une fois sur l'autre : il n'est compilé que la première fois.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          shared-key: cargo-audit
+
+      - name: Installer cargo-audit
+        run: cargo install cargo-audit --locked
+
+      # Échoue seulement pour une faille connue. Une bibliothèque « non maintenue » est signalée
+      # dans le journal sans bloquer.
+      - name: Comparer Cargo.lock à la base RustSec
+        working-directory: src-tauri
+        run: cargo audit

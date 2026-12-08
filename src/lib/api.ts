@@ -176,9 +176,21 @@ export function onAi(callback: (event: AiEvent) => void): Promise<UnlistenFn> {
   return listen<AiEvent>('plume://ai', (event) => callback(event.payload));
 }
 
-/** Ctrl + C + C ou le raccourci de secours : le texte copié (`null` si rien n'a été copié). */
-export function onCapture(callback: (text: string | null) => void): Promise<UnlistenFn> {
-  return listen<{ text: string | null }>('plume://capture', (event) => callback(event.payload.text));
+/** Ce que Ctrl + C + C ou le raccourci de secours a capturé. */
+export interface Captured {
+  /** Le texte copié, `null` si rien n'a été copié ou si le texte est privé. */
+  text: string | null;
+  /** L'app d'origine a marqué le texte « à ne pas garder » (un mot de passe) : Plume ne l'a pas lu. */
+  private?: boolean;
+}
+
+export function onCapture(callback: (captured: Captured) => void): Promise<UnlistenFn> {
+  return listen<Captured>('plume://capture', (event) => callback(event.payload));
+}
+
+/** Remplacer n'a pas pu revenir dans l'app d'origine : rien n'a été collé, le résultat est copié. */
+export function onReplaceFailed(callback: () => void): Promise<UnlistenFn> {
+  return listen('plume://replace-failed', () => callback());
 }
 
 /** L'IA choisie (ou la première de la liste si l'identifiant est inconnu). */

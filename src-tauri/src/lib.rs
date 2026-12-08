@@ -10,6 +10,8 @@ mod commands;
 mod error;
 #[cfg(test)]
 mod essai_ia;
+#[cfg(desktop)]
+mod exceptions;
 mod hotkey;
 mod i18n;
 mod language;

@@ -145,7 +145,7 @@ export function installDemo(): () => void {
     checkUpdates: true,
     updateDismissed: '',
     /** `?whatsnew=1` : fait comme si Plume venait d'être mis à jour (« Quoi de neuf » s'affiche). */
-    lastSeenVersion: params.get('whatsnew') === '1' ? '1.2.0' : '1.2.5',
+    lastSeenVersion: params.get('whatsnew') === '1' ? '1.2.0' : '1.2.6',
   };
   let autostart = true;
   /** `?update=1.3.0` : fait comme si cette version était publiée sur GitHub. */
@@ -165,7 +165,7 @@ export function installDemo(): () => void {
       autostart,
       paused: false,
       view,
-      version: '1.2.5',
+      version: '1.2.6',
       update: settings.checkUpdates ? update : null,
     };
   };

@@ -24,12 +24,14 @@ pub enum View {
     Settings,
 }
 
-/// Texte capturé par Ctrl + C + C, envoyé à l'interface. `None` : rien n'a été copié.
+/// Texte capturé par Ctrl + C + C, envoyé à l'interface. `None` : rien n'a été copié, ou le texte
+/// est privé (`private` : marqué « à ne pas garder » par l'app d'origine, Plume ne l'a pas lu).
 #[cfg(desktop)]
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Capture {
     text: Option<String>,
+    private: bool,
 }
 
 /// Affiche la fenêtre sur la vue demandée (clic sur l'icône, menu de la zone de notification…).
@@ -53,7 +55,7 @@ pub fn show(app: &AppHandle, requested: View) {
 
 /// Ouvre la popup à côté de la souris avec le texte capturé, et lui donne le focus.
 #[cfg(desktop)]
-pub fn show_capture(app: &AppHandle, text: Option<String>) {
+pub fn show_capture(app: &AppHandle, text: Option<String>, private: bool) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
@@ -66,7 +68,7 @@ pub fn show_capture(app: &AppHandle, text: Option<String>) {
     };
     state.set_view(View::Popup);
     place_near_cursor(app, &window);
-    let _ = app.emit_to(MAIN, "plume://capture", Capture { text });
+    let _ = app.emit_to(MAIN, "plume://capture", Capture { text, private });
     state.mark_shown();
     let _ = window.unminimize();
     let _ = window.show();
@@ -120,7 +122,21 @@ pub fn create(app: &AppHandle, rounded: bool) -> tauri::Result<WebviewWindow> {
         .skip_taskbar(false)
         .visible(false)
         .center()
+        // La fenêtre ne quitte jamais l'interface de Plume, même après une erreur future.
+        .on_navigation(is_app_url)
         .build()
+}
+
+/// L'adresse de l'interface de Plume : `tauri://localhost` sur Mac, `http://tauri.localhost` sur
+/// Windows, et le serveur de Vite pendant le développement. Toute autre adresse est refusée.
+#[cfg_attr(not(desktop), allow(dead_code))]
+fn is_app_url(url: &tauri::Url) -> bool {
+    let dev_server = cfg!(dev) && (url.scheme(), url.host_str(), url.port()) == ("http", Some("localhost"), Some(1420));
+    dev_server
+        || matches!(
+            (url.scheme(), url.host_str(), url.port()),
+            ("tauri", Some("localhost"), None) | ("http" | "https", Some("tauri.localhost"), None)
+        )
 }
 
 /// Android : la fenêtre occupe le premier écran de Plume ouvert (voir android.rs pour les suivants).
@@ -308,6 +324,26 @@ mod tests {
         let p = place_near(100.0, 100.0, size, SCREEN, 1.5);
         assert_eq!((p.x, p.y), (100.0 + 21.0, 100.0 + 21.0));
         assert!(inside(place_near(1900.0, 1000.0, size, SCREEN, 1.5), SCREEN));
+    }
+
+    #[test]
+    fn la_fenetre_reste_sur_l_interface_de_plume() {
+        let url = |s: &str| tauri::Url::parse(s).unwrap();
+        assert!(is_app_url(&url("http://tauri.localhost/index.html")));
+        assert!(is_app_url(&url("https://tauri.localhost/")));
+        assert!(is_app_url(&url("tauri://localhost/index.html")));
+        for other in [
+            "https://example.com/",
+            "http://tauri.localhost.example.com/",
+            "http://tauri.localhost:8080/",
+            "https://evil.tauri.localhost/",
+            "file:///C:/Windows/",
+            "javascript:alert(1)",
+            "data:text/html,<p>",
+            "about:blank",
+        ] {
+            assert!(!is_app_url(&url(other)), "{other}");
+        }
     }
 
     #[test]

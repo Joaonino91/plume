@@ -6,7 +6,7 @@ import type { App } from '../lib/app';
 import { diffWords } from '../lib/diff';
 import { h, icon, iconButton, ICONS, spacer } from '../lib/dom';
 import { IS_ANDROID, IS_MAC, t } from '../lib/i18n';
-import { openWhatsNew } from './whats-new';
+import { openWhatsNew, teaserSeen } from './whats-new';
 
 /** Pause après la dernière frappe avant de relancer Plume (comme un traducteur en direct). */
 const EDIT_DELAY_MS = 900;
@@ -540,7 +540,7 @@ function showWhatsNew(app: App, view: HTMLElement): void {
       void app.update({ lastSeenVersion: version });
       focusPopup();
     },
-    true,
+    !teaserSeen(settings.lastSeenVersion),
   );
 }
 
@@ -617,8 +617,9 @@ export function handleAiEvent(app: App, event: AiEvent): void {
  * Met dans « Ton texte » ce que Ctrl + C + C vient de capturer, puis lance Plume.
  * `null` : rien n'était sélectionné, on le dit dans la barre d'état.
  * `canReplace` (Android) : l'app d'origine attend le résultat, Remplacer est proposé.
+ * `isPrivate` : le texte copié était marqué « à ne pas garder » (un mot de passe), Plume ne l'a pas lu.
  */
-export function loadCapturedText(app: App, text: string | null, canReplace = true): void {
+export function loadCapturedText(app: App, text: string | null, canReplace = true, isPrivate = false): void {
   // Onglet choisi dans les réglages (Traduire par défaut), sauf « le dernier utilisé ».
   const wanted = app.snap.settings.openTab;
   if (wanted !== 'last' && popup.tab !== wanted) {
@@ -647,10 +648,15 @@ export function loadCapturedText(app: App, text: string | null, canReplace = tru
     void api.cancelAi();
     setBusy(false);
     refresh(app);
-    setStatus(t('error.emptyClipboard'), true);
+    setStatus(t(isPrivate ? 'error.privateClipboard' : 'error.emptyClipboard'), true);
     return;
   }
   run(app, 'open');
+}
+
+/** Remplacer n'a rien collé : l'app d'origine n'est pas revenue au premier plan. Le résultat est copié. */
+export function showReplaceFailed(): void {
+  setStatus(t('error.notInFront'), true);
 }
 
 /** Place le curseur dans « Ton texte » quand la popup s'affiche. */

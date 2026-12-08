@@ -13,15 +13,18 @@ use std::{
 };
 
 use windows_sys::Win32::{
-    Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+    Foundation::{CloseHandle, HWND, LPARAM, LRESULT, WPARAM},
     System::{
         DataExchange::{
             CloseClipboard, GetClipboardData, GetClipboardSequenceNumber, IsClipboardFormatAvailable,
-            OpenClipboard,
+            OpenClipboard, RegisterClipboardFormatW,
         },
         LibraryLoader::GetModuleHandleW,
-        Memory::{GlobalLock, GlobalUnlock},
-        Threading::{AttachThreadInput, GetCurrentProcessId, GetCurrentThreadId},
+        Memory::{GlobalLock, GlobalSize, GlobalUnlock},
+        Threading::{
+            AttachThreadInput, GetCurrentProcessId, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW,
+            PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+        },
     },
     UI::{
         Input::KeyboardAndMouse::{
@@ -29,7 +32,7 @@ use windows_sys::Win32::{
         },
         WindowsAndMessaging::{
             BringWindowToTop, CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW,
-            GetWindowThreadProcessId, IsIconic, IsWindow, SetForegroundWindow, SetWindowsHookExW,
+            GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, SetForegroundWindow, SetWindowsHookExW,
             ShowWindow, TranslateMessage, UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, MSG,
             SW_RESTORE, WH_KEYBOARD_LL, WM_KEYDOWN, WM_SYSKEYDOWN,
         },
@@ -48,6 +51,9 @@ const VK_RWIN: u16 = 0x5C;
 const VK_LCONTROL: u16 = 0xA2;
 const VK_RCONTROL: u16 = 0xA3;
 const CF_UNICODETEXT: u32 = 13;
+/// Au-delà (en caractères UTF-16, environ 4 Mo), Plume ne lit pas le texte copié. C'est la limite
+/// de Copier et Remplacer, et 20 fois plus que ce que Plume accepte d'envoyer à une IA.
+const MAX_CLIPBOARD_UNITS: usize = 2_000_000;
 
 /// Ce que le hook envoie quand il reconnaît Ctrl + C + C.
 #[derive(Debug, Clone, Copy)]
@@ -168,17 +174,70 @@ unsafe fn read_open_clipboard() -> Option<String> {
     if handle.is_null() {
         return None;
     }
+    // On ne lit jamais au-delà du bloc de mémoire, même si l'app a oublié le caractère de fin.
+    let units = GlobalSize(handle) / 2;
     let ptr = GlobalLock(handle) as *const u16;
     if ptr.is_null() {
         return None;
     }
-    let mut len = 0;
-    while *ptr.add(len) != 0 {
-        len += 1;
-    }
-    let text = String::from_utf16_lossy(std::slice::from_raw_parts(ptr, len));
+    let block = std::slice::from_raw_parts(ptr, units);
+    let len = utf16_text_len(block);
+    let text = (len <= MAX_CLIPBOARD_UNITS).then(|| String::from_utf16_lossy(&block[..len]));
     GlobalUnlock(handle);
-    Some(text)
+    text
+}
+
+/// Longueur du texte dans un bloc UTF-16 : jusqu'au premier caractère nul, sinon tout le bloc.
+fn utf16_text_len(block: &[u16]) -> usize {
+    block.iter().position(|&unit| unit == 0).unwrap_or(block.len())
+}
+
+/// Le texte copié porte la marque « à ne pas garder » que les apps de mots de passe (KeePass, par
+/// exemple) mettent sur ce qu'elles copient, pour les historiques et les outils comme Plume.
+/// Pas `CanIncludeInClipboardHistory` : la navigation privée de Chrome la met sur tout texte copié.
+/// Seule la présence de la marque compte : son contenu n'est pas lu.
+pub fn clipboard_is_private() -> bool {
+    ["ExcludeClipboardContentFromMonitorProcessing", "Clipboard Viewer Ignore"].iter().any(|name| {
+        let wide: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
+        let format = unsafe { RegisterClipboardFormatW(wide.as_ptr()) };
+        format != 0 && unsafe { IsClipboardFormatAvailable(format) } != 0
+    })
+}
+
+/// L'app d'une fenêtre : le nom de son exe (« KeePass.exe ») et le titre de la fenêtre.
+/// Lus seulement au déclenchement, pour ne rien faire dans les apps de mots de passe (exceptions.rs).
+pub fn window_app(hwnd: isize) -> (Option<String>, Option<String>) {
+    (exe_name(hwnd), window_title(hwnd))
+}
+
+fn exe_name(hwnd: isize) -> Option<String> {
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd as HWND, &mut pid) };
+    if pid == 0 {
+        return None;
+    }
+    let mut buffer = [0u16; 1024];
+    let mut size = buffer.len() as u32;
+    let read = unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            return None;
+        }
+        let read = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, buffer.as_mut_ptr(), &mut size);
+        CloseHandle(process);
+        read
+    };
+    if read == 0 {
+        return None;
+    }
+    let path = String::from_utf16_lossy(&buffer[..(size as usize).min(buffer.len())]);
+    path.rsplit(['\\', '/']).next().filter(|name| !name.is_empty()).map(str::to_string)
+}
+
+fn window_title(hwnd: isize) -> Option<String> {
+    let mut buffer = [0u16; 512];
+    let len = unsafe { GetWindowTextW(hwnd as HWND, buffer.as_mut_ptr(), buffer.len() as i32) };
+    (len > 0).then(|| String::from_utf16_lossy(&buffer[..(len as usize).min(buffer.len())]))
 }
 
 pub fn foreground_window() -> isize {
@@ -267,5 +326,29 @@ pub fn bring_to_front(hwnd: isize) {
             SetForegroundWindow(hwnd);
             send_keys(&[(VK_MENU, true)]);
         }
+    }
+}
+
+/// La fenêtre est-elle au premier plan ? (Avant Ctrl + V, pour ne jamais coller ailleurs.)
+pub fn is_foreground(hwnd: isize) -> bool {
+    hwnd != 0 && unsafe { GetForegroundWindow() as isize } == hwnd
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn texte_lu_jusqu_au_caractere_nul() {
+        let block: Vec<u16> = "Salut\0reste".encode_utf16().collect();
+        assert_eq!(utf16_text_len(&block), 5);
+        assert_eq!(utf16_text_len(&[0, 65]), 0);
+        assert_eq!(utf16_text_len(&[]), 0);
+    }
+
+    #[test]
+    fn sans_caractere_nul_la_lecture_s_arrete_au_bout_du_bloc() {
+        let block: Vec<u16> = "Pas de fin".encode_utf16().collect();
+        assert_eq!(utf16_text_len(&block), block.len());
     }
 }

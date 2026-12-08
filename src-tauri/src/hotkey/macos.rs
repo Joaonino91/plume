@@ -126,6 +126,10 @@ const ACTIVATE_IGNORING_OTHER_APPS: usize = 1 << 1;
 /// Le texte dans le presse-papiers de macOS (NSPasteboardTypeString).
 pub(crate) const TEXT_TYPE: &str = "public.utf8-plain-text";
 
+/// Marque « mot de passe » que les apps de mots de passe (1Password, KeePassXC…) posent à côté de
+/// ce qu'elles copient, selon la convention de nspasteboard.org.
+const CONCEALED_TYPE: &str = "org.nspasteboard.ConcealedType";
+
 /// Sans l'autorisation, Plume vérifie toutes les 2 secondes si l'utilisateur l'a donnée.
 const RETRY: Duration = Duration::from_secs(2);
 
@@ -344,6 +348,24 @@ pub fn read_clipboard_text() -> Option<String> {
     })
 }
 
+/// Le texte copié porte la marque « mot de passe » (`org.nspasteboard.ConcealedType`) que les apps
+/// de mots de passe mettent sur ce qu'elles copient, pour les historiques et les outils comme Plume.
+/// Seule la liste des types est lue, jamais le contenu.
+pub fn clipboard_is_private() -> bool {
+    autoreleasepool(|_| unsafe {
+        let pasteboard = general_pasteboard();
+        if pasteboard.is_null() {
+            return false;
+        }
+        let types: *mut AnyObject = msg_send![pasteboard, types];
+        if types.is_null() {
+            return false;
+        }
+        let concealed: Bool = msg_send![types, containsObject: ns_string(CONCEALED_TYPE)];
+        concealed.as_bool()
+    })
+}
+
 /// L'app au premier plan (son pid), 0 si macOS ne le dit pas.
 pub fn foreground_window() -> isize {
     autoreleasepool(|_| unsafe {
@@ -436,7 +458,89 @@ pub fn bring_to_front(pid: isize) {
         }
     });
     let start = Instant::now();
-    while foreground_window() != pid && start.elapsed() < Duration::from_millis(500) {
+    while !is_foreground(pid) && start.elapsed() < Duration::from_millis(500) {
         thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// L'app d'origine est-elle au premier plan ? (Remplacer ne colle que dans celle-là.)
+pub fn is_foreground(pid: isize) -> bool {
+    pid > 0 && foreground_window() == pid
+}
+
+/// Apps de mots de passe, par leur identifiant : dans ces apps, ⌘ + C + C et le raccourci de
+/// secours ne font rien (comme `exceptions.rs` sous Windows). En minuscules.
+const PASSWORD_APPS: &[&str] = &[
+    "com.1password.1password",    // 1Password 8
+    "com.agilebits.onepassword7", // 1Password 7
+    "com.bitwarden.desktop",
+    "org.keepassxc.keepassxc",
+    "com.hicknhacksoftware.macpass",
+    "com.keepersecurity.passwordmanager",
+    "com.apple.passwords",      // Mots de passe, l'app d'Apple
+    "com.apple.keychainaccess", // Trousseau d'accès
+];
+
+/// L'app (son pid) est-elle une app de mots de passe ? Seul son identifiant est lu, au
+/// déclenchement : rien n'est gardé ni envoyé.
+pub fn is_password_app(pid: isize) -> bool {
+    bundle_id(pid).is_some_and(|id| is_password_bundle(&id))
+}
+
+fn is_password_bundle(id: &str) -> bool {
+    PASSWORD_APPS.contains(&id.to_lowercase().as_str())
+}
+
+/// L'identifiant d'une app (« com.1password.1password »), `None` si macOS ne le dit pas.
+fn bundle_id(pid: isize) -> Option<String> {
+    if pid <= 0 {
+        return None;
+    }
+    autoreleasepool(|_| unsafe {
+        let app: *mut AnyObject =
+            msg_send![class!(NSRunningApplication), runningApplicationWithProcessIdentifier: pid as i32];
+        if app.is_null() {
+            return None;
+        }
+        let id: *mut AnyObject = msg_send![app, bundleIdentifier];
+        if id.is_null() {
+            return None;
+        }
+        let utf8: *const c_char = msg_send![id, UTF8String];
+        if utf8.is_null() {
+            return None;
+        }
+        Some(CStr::from_ptr(utf8).to_string_lossy().into_owned())
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn apps_de_mots_de_passe_reconnues() {
+        assert!(is_password_bundle("com.1password.1password"));
+        assert!(is_password_bundle("com.bitwarden.desktop"));
+        // Sans tenir compte des majuscules.
+        assert!(is_password_bundle("org.keepassxc.KeePassXC"));
+        assert!(is_password_bundle("com.hicknhacksoftware.MacPass"));
+        assert!(is_password_bundle("com.apple.Passwords"));
+    }
+
+    #[test]
+    fn les_autres_apps_ne_sont_pas_touchees() {
+        assert!(!is_password_bundle("com.apple.TextEdit"));
+        assert!(!is_password_bundle("com.google.Chrome"));
+        assert!(!is_password_bundle("com.microsoft.Word"));
+        // Un identifiant doit être exact.
+        assert!(!is_password_bundle("com.bitwarden.desktop.helper"));
+        assert!(!is_password_bundle(""));
+    }
+
+    #[test]
+    fn pas_de_premier_plan_sans_app() {
+        assert!(!is_foreground(0));
+        assert!(!is_password_app(0));
     }
 }

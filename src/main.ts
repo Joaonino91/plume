@@ -1,6 +1,6 @@
 import './styles/main.css';
 
-import { api, onAi, onCapture, onPaused, onUpdate, onView, type AppSnapshot, type SharedText, type View } from './lib/api';
+import { api, onAi, onCapture, onPaused, onReplaceFailed, onUpdate, onView, type AppSnapshot, type SharedText, type View } from './lib/api';
 import type { App } from './lib/app';
 import { IS_ANDROID, IS_MAC, setLang } from './lib/i18n';
 import { applyAppearance } from './lib/theme';
@@ -13,6 +13,7 @@ import {
   openSharedText,
   prepareSharedText,
   renderPopup,
+  showReplaceFailed,
   updatePopupStatus,
   updatePopupUpdate,
 } from './views/popup';
@@ -171,13 +172,18 @@ async function boot(): Promise<void> {
     updatePopupUpdate(app);
   });
   // Ctrl + C + C : le Rust a lu la sélection et ouvre la popup. On y met le texte.
-  await onCapture((text) => {
+  await onCapture((captured) => {
     if (!snap.key.saved) return;
     if (view !== 'popup') {
       view = 'popup';
       render();
     }
-    loadCapturedText(app, text);
+    loadCapturedText(app, captured.text, true, captured.private ?? false);
+  });
+  // Remplacer : l'app d'origine n'est pas revenue au premier plan, le Rust rouvre la popup.
+  await onReplaceFailed(() => {
+    if (view !== 'popup') return;
+    showReplaceFailed();
   });
   // Réponse de l'IA au fil de l'eau.
   await onAi((event) => handleAiEvent(app, event));

@@ -28,14 +28,22 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 /// Au-delà, on n'envoie rien : ce n'est plus « un texte », et ça coûterait cher.
 pub const MAX_TEXT_CHARS: usize = 100_000;
 
-/// Client HTTP partagé. HTTPS seulement.
+/// Client HTTP partagé, pour les IA et la recherche de mises à jour.
 pub fn http_client() -> Client {
-    Client::builder()
+    secure_builder()
         .user_agent(concat!("Plume/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(10))
-        .https_only(true)
         .build()
-        .unwrap_or_else(|_| Client::new())
+        // Le repli garde les mêmes protections. S'il échoue aussi (TLS du système inutilisable),
+        // `Client::new()` aurait échoué de la même façon : il s'arrête lui aussi sur cette erreur.
+        .unwrap_or_else(|_| secure_builder().build().expect("client HTTP"))
+}
+
+/// HTTPS seulement, et aucune redirection suivie : une redirection vers un autre serveur garderait
+/// l'en-tête `x-api-key` (reqwest ne retire que les en-têtes standard, comme `Authorization`).
+/// Les API des IA et de GitHub répondent directement : une redirection est une erreur.
+fn secure_builder() -> reqwest::ClientBuilder {
+    Client::builder().https_only(true).redirect(reqwest::redirect::Policy::none())
 }
 
 /// Vérifie une clé avec un appel gratuit (la liste des modèles), sans rien envoyer d'autre.
