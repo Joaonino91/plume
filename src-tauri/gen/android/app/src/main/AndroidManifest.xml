@@ -69,14 +69,7 @@
             </intent-filter>
         </activity-alias>
 
-        <provider
-          android:name="androidx.core.content.FileProvider"
-          android:authorities="${applicationId}.fileprovider"
-          android:exported="false"
-          android:grantUriPermissions="true">
-          <meta-data
-            android:name="android.support.FILE_PROVIDER_PATHS"
-            android:resource="@xml/file_paths" />
-        </provider>
+        <!-- Pas de FileProvider (le modèle de Tauri en mettait un, ouvert sur tout le stockage) :
+             Plume ne partage que du texte, et « Télécharger » ouvre le lien dans le navigateur. -->
     </application>
 </manifest>
