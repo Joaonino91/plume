@@ -5,7 +5,7 @@
 //! - `PLUME_ESSAI_IA` : anthropic par défaut ;
 //! - `PLUME_ESSAI_NIVEAU` : fast par défaut, balanced ou max ;
 //! - `PLUME_ESSAI_MAISON` : la langue de l'utilisateur pour Auto (fr par défaut) ;
-//! - `PLUME_ESSAI` : ce qu'on essaie (traduire par défaut, mots, demandes, reecrire) ;
+//! - `PLUME_ESSAI` : ce qu'on essaie (traduire par défaut, mots, demandes, reecrire, modes) ;
 //! - `PLUME_ESSAI_FOIS` : combien de fois chaque essai (1 par défaut).
 //!
 //! La clé reste dans le coffre-fort du système : elle n'est ni affichée ni écrite.
@@ -24,6 +24,21 @@ const FRENCH: [&str; 4] = [
     "Je n'ai pas pu venir à la réunion ce matin, désolé. On peut se caler un appel cet après-midi ?",
     "Bonjour à tous,\nLe nouveau site est en ligne. N'hésitez pas à me dire si vous voyez un bug.",
 ];
+/// Un message ordinaire, avec quelques fautes, pour comparer les modes de Réécrire.
+const MODES_TEXT: &str = "Salut Marc,\n\nJe te fais un petit point sur le projet. On a bien avancer cette semaine, \
+la nouvelle version du site est presque prête mais on a encore quelques bugs sur la page de paiement qui \
+bloque certains clients. Julie pense qu'on pourra tout corriger d'ici jeudi, si tout se passe bien on \
+pourrait mettre en ligne vendredi matin. Par contre il faudrait que tu valide les nouveaux tarifs avant, \
+sinon on sera coincé. Dis moi si t'as un moment demain pour en parler, sinon on peut voir ça lundi.\n\nA plus,\nTom";
+/// Un message long et bavard : Plus court doit le réduire de moitié environ.
+const WORDY_TEXT: &str = "Bonjour à toutes et à tous,\n\nJe me permets de vous écrire ce petit message afin de revenir vers vous \
+au sujet de la réunion que nous avons eue ensemble mardi dernier, au cours de laquelle nous avions longuement évoqué, comme \
+vous vous en souvenez sans doute, la question du déménagement des bureaux qui doit avoir lieu prochainement. Comme je vous \
+l'avais dit à ce moment-là, la date qui a été retenue de manière définitive est celle du lundi 14 décembre, et il faudra donc \
+que chacun d'entre vous pense bien à vider son bureau et à mettre ses affaires personnelles dans des cartons avant le vendredi \
+11 décembre au soir, au plus tard. Les cartons seront mis à votre disposition à l'accueil dès ce jeudi. Je vous remercie par \
+avance pour votre compréhension et votre collaboration, et je reste bien entendu à votre entière disposition si jamais vous \
+avez la moindre question à ce sujet.\n\nBien cordialement,\nSophie";
 const TARGETS: [&str; 12] = ["id", "ms", "es", "de", "it", "nl", "pt", "en", "ja", "zh", "ko", "ar"];
 
 /// Un essai : le texte, l'onglet (langue cible ou mode de réécriture) et la réponse attendue,
@@ -82,6 +97,11 @@ fn cases(kind: &str) -> Vec<Case> {
             }
             list
         }
+        // Les 5 modes de Réécrire sur un même texte : ils doivent donner des résultats bien différents.
+        "modes" => [MODES_TEXT, WORDY_TEXT]
+            .iter()
+            .flat_map(|&text| ["fix", "improve", "pro", "casual", "shorter"].map(|mode| rewrite(text, mode)))
+            .collect(),
         // Des phrases françaises vers 12 langues.
         _ => FRENCH.iter().flat_map(|&text| TARGETS.iter().map(move |&target| translate(text, target, None))).collect(),
     }
@@ -166,6 +186,8 @@ fn essai_ia_traduction() {
                     let start: String = case.text.chars().take(25).collect();
                     let bad = match (case.expect, kind.as_str()) {
                         (Some(words), _) => !words.split('|').any(|word| lower.contains(word)),
+                        // Les modes : les textes se comparent à l'œil, avec leur longueur.
+                        (None, "modes") => false,
                         (None, "demandes" | "reecrire") => executed(&out) || (case.mode.is_some() && case.text.is_ascii() && looks_french(&out)),
                         // Une phrase française vers une autre langue : ni recopiée, ni restée en français.
                         _ => case.target != Some("fr") && (out.contains(&start) || out.contains("Wait") || looks_french(&out)),
@@ -174,7 +196,9 @@ fn essai_ia_traduction() {
                         failures += 1;
                     }
                     let flag = if bad { "ÉCHEC" } else { "ok" };
-                    println!("[{flag}] « {} » {label} : {}", case.text.chars().take(40).collect::<String>(), out.replace('\n', " / "));
+                    let begin = case.text.chars().take(40).collect::<String>().replace('\n', " ");
+                    let sizes = format!("{} → {} car.", case.text.chars().count(), out.chars().count());
+                    println!("[{flag}] « {begin} » {label} ({sizes}) : {}", out.replace('\n', " / "));
                 }
                 Err(code) => {
                     failures += 1;

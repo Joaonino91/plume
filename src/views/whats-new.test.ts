@@ -37,6 +37,7 @@ describe('« Quoi de neuf »', () => {
     // Depuis la 1.2.5 (qui l'avait montrée) : rien. Depuis la 1.2.0 : la carte s'affiche.
     expect(teaserSeen('1.2.5')).toBe(true);
     expect(teaserSeen('1.2.6')).toBe(true);
+    expect(teaserSeen('1.2.7')).toBe(true);
     expect(teaserSeen('1.2.0')).toBe(false);
     expect(teaserSeen('1.1.2')).toBe(false);
     expect(teaserSeen('')).toBe(false);

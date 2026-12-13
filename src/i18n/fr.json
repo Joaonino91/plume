@@ -85,6 +85,7 @@
   "popup.updateHide": "Masquer jusqu'à la prochaine version",
   "whatsNew.title": "Quoi de neuf dans Plume {version}",
   "whatsNew.earlier": "Les versions précédentes",
+  "news.v127.1": "Réécrire : Améliorer, Pro et Décontracté reformulent vraiment ton texte, chacun à sa façon. Plus court le raccourcit environ de moitié.",
   "news.v126.1": "Plus de sécurité : {shortcut} ne fait plus rien dans les apps de mots de passe, comme Bitwarden ou 1Password, et Remplacer ne colle plus jamais dans la mauvaise app.",
   "news.v126.1.android": "Plus de sécurité : quelques corrections, sans rien changer pour toi.",
   "news.v125.1": "L'icône de Plume a une nouvelle pointe, plus longue et plus fine.",

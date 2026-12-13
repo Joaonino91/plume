@@ -85,6 +85,7 @@
   "popup.updateHide": "Hide until the next version",
   "whatsNew.title": "What's new in Plume {version}",
   "whatsNew.earlier": "Earlier versions",
+  "news.v127.1": "Rewrite: Improve, Pro and Casual really rework your text, each in its own way. Shorter cuts it down by about half.",
   "news.v126.1": "More security: {shortcut} no longer does anything in password managers like Bitwarden or 1Password, and Replace never pastes into the wrong app.",
   "news.v126.1.android": "More security: a few fixes, with nothing changing for you.",
   "news.v125.1": "Plume's icon has a new tip, longer and finer.",

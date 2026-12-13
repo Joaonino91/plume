@@ -85,6 +85,7 @@
   "popup.updateHide": "Bis zur nächsten Version ausblenden",
   "whatsNew.title": "Neu in Plume {version}",
   "whatsNew.earlier": "Frühere Versionen",
+  "news.v127.1": "Umschreiben: Verbessern, Profi und Locker formulieren deinen Text wirklich um, jeder auf seine Art. Kürzer macht ihn etwa halb so lang.",
   "news.v126.1": "Mehr Sicherheit: {shortcut} macht in Passwortmanagern wie Bitwarden oder 1Password nichts mehr, und Ersetzen fügt nie mehr in die falsche App ein.",
   "news.v126.1.android": "Mehr Sicherheit: ein paar Korrekturen, für dich ändert sich nichts.",
   "news.v125.1": "Das Symbol von Plume hat eine neue Spitze, länger und feiner.",

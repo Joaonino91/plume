@@ -11,6 +11,7 @@ import { t } from '../lib/i18n';
  * `teaser` : après la mise à jour vers cette version, une deuxième carte annonce la suite (clés `teaser.*`).
  */
 export const CHANGELOG: readonly { version: string; items: number; teaser?: boolean }[] = [
+  { version: '1.2.7', items: 1, teaser: true },
   { version: '1.2.6', items: 1, teaser: true },
   { version: '1.2.5', items: 2, teaser: true },
   { version: '1.2.0', items: 2 },

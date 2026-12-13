@@ -85,6 +85,7 @@
   "popup.updateHide": "Nascondi fino alla prossima versione",
   "whatsNew.title": "Novità di Plume {version}",
   "whatsNew.earlier": "Versioni precedenti",
+  "news.v127.1": "Riscrivi: Migliora, Pro e Informale riformulano davvero il tuo testo, ognuno a modo suo. Più corto lo accorcia più o meno della metà.",
   "news.v126.1": "Più sicurezza: {shortcut} non fa più niente nei gestori di password come Bitwarden o 1Password, e Sostituisci non incolla mai più nell'app sbagliata.",
   "news.v126.1.android": "Più sicurezza: qualche correzione, senza cambiare niente per te.",
   "news.v125.1": "L'icona di Plume ha una punta nuova, più lunga e più sottile.",
