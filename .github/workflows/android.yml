@@ -2,6 +2,7 @@
 # Sur la branche android : version de test, gardée 14 jours dans les « artifacts » de l'exécution.
 # Quand une version est étiquetée (par exemple v1.3.0) : l'APK est aussi ajouté à la release en brouillon
 # préparée par release.yml, sous le nom fixe Plume_android.apk. Rien n'est publié : on publie à la main.
+# Les actions sont figées par leur empreinte (commit), pas par une étiquette qui pourrait être déplacée.
 name: Android
 
 on:
@@ -22,14 +23,14 @@ jobs:
     name: APK de test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
           cache: npm
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
@@ -40,11 +41,12 @@ jobs:
           test -n "$ANDROID_NDK_LATEST_HOME"
           echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master du 10 décembre 2026
         with:
+          toolchain: stable
           targets: aarch64-linux-android
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           key: android
@@ -68,7 +70,7 @@ jobs:
 
       - name: Garder le projet Android généré
         if: steps.init.outcome == 'success'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: projet-android
           path: src-tauri/gen/android
@@ -119,7 +121,7 @@ jobs:
           cp "$APK" Plume_android.apk
 
       - name: Garder l'APK
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Plume_android
           path: Plume_android.apk
@@ -136,7 +138,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: Plume_android
 
